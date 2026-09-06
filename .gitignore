@@ -36,3 +36,6 @@ tests/**/*.jsx
 
 bug-reports/
 .vercel
+
+# Local MCP server config (machine-specific, may hold tokens)
+.mcp.json
