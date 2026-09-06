@@ -12,10 +12,10 @@
 
 import { chunksPerCanvas, CELL_RENDER_CAP } from "@/core/balance";
 
-const t1Modules = import.meta.glob("@/assets/canvas/T1/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
-const t2Modules = import.meta.glob("@/assets/canvas/T2/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
-const t3Modules = import.meta.glob("@/assets/canvas/T3/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
-const t4Modules = import.meta.glob("@/assets/canvas/T4/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+const t1Modules = import.meta.glob("@/assets/canvas/T1/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+const t2Modules = import.meta.glob("@/assets/canvas/T2/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+const t3Modules = import.meta.glob("@/assets/canvas/T3/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+const t4Modules = import.meta.glob("@/assets/canvas/T4/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 
 const SKETCHES_BY_TIER: Record<number, ReadonlyArray<string>> = {
   1: Object.values(t1Modules),

@@ -8,11 +8,11 @@
  */
 import type { ItemTier } from "@/core/workshopRoll";
 import type { SlotKind } from "@/config/workshopAffixes";
-import normalSheet from "@/assets/images/items/Items_normal.png";
-import magicSheet from "@/assets/images/items/Items_magic.png";
-import rareSheet from "@/assets/images/items/Items_rare.png";
-import epicSheet from "@/assets/images/items/Items_Epic.png";
-import legendarySheet from "@/assets/images/items/Items_Legendary.png";
+import normalSheet from "@/assets/images/items/Items_normal.webp";
+import magicSheet from "@/assets/images/items/Items_magic.webp";
+import rareSheet from "@/assets/images/items/Items_rare.webp";
+import epicSheet from "@/assets/images/items/Items_Epic.webp";
+import legendarySheet from "@/assets/images/items/Items_Legendary.webp";
 
 const TIER_SHEET: Record<ItemTier, string> = {
   normal: normalSheet,

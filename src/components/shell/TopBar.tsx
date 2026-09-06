@@ -10,13 +10,13 @@ import { Bug } from "lucide-react";
 import { pauseTickLoop } from "@/core/tickLoop";
 import { PixelLock } from "@/ui/widgets/PixelLock";
 import { canAscend } from "@/systems/ascend";
-import treeIcon from "@/assets/bar_icons/tree.png";
-import paintingIcon from "@/assets/bar_icons/painting.png";
-import musicIcon from "@/assets/bar_icons/music.png";
-import sculptureIcon from "@/assets/bar_icons/sculpture.png";
-import ascensionIcon from "@/assets/bar_icons/ascension.png";
-import constellationIcon from "@/assets/bar_icons/constellation.png";
-import achievementsIcon from "@/assets/bar_icons/Achievements.png";
+import treeIcon from "@/assets/bar_icons/tree.webp";
+import paintingIcon from "@/assets/bar_icons/painting.webp";
+import musicIcon from "@/assets/bar_icons/music.webp";
+import sculptureIcon from "@/assets/bar_icons/sculpture.webp";
+import ascensionIcon from "@/assets/bar_icons/ascension.webp";
+import constellationIcon from "@/assets/bar_icons/constellation.webp";
+import achievementsIcon from "@/assets/bar_icons/Achievements.webp";
 import styles from "./TopBar.module.css";
 
 type NavItem = {
@@ -107,7 +107,7 @@ export function TopBar(): JSX.Element {
     <>
     <header className={styles.bar}>
       <img
-        src="/artdle_logo.png"
+        src="/artdle_logo.webp"
         alt="Artdle"
         className={styles.brand}
         onClick={() => {

@@ -5,7 +5,7 @@ describe("canvasArt — getSketchUrl", () => {
   it("returns a string URL for T1", () => {
     const url = getSketchUrl(1, 1);
     expect(typeof url).toBe("string");
-    expect(url).toMatch(/\.png/);
+    expect(url).toMatch(/\.webp/);
   });
 
   it("same canvasNumber + tier returns the same URL (deterministic)", () => {

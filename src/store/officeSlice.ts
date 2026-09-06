@@ -32,7 +32,7 @@ export interface Worker {
   readonly strokesThisRun: number;
   /** Random painter name from WORKER_NAME_POOL — cosmetic, assigned at spawn. */
   readonly name: string;
-  /** Avatar index 1..4 → worker_{n}.png — cosmetic, assigned at spawn. */
+  /** Avatar index 1..4 → worker_{n}.webp — cosmetic, assigned at spawn. */
   readonly avatar: number;
 }
 

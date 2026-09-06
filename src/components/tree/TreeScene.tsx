@@ -1,15 +1,15 @@
 import type { JSX } from "react";
 import styles from "./TreeScene.module.css";
-import phase1 from "@/assets/images/Inspiration_Tree_phases/phase1.png";
-import phase2 from "@/assets/images/Inspiration_Tree_phases/phase2.png";
-import phase3 from "@/assets/images/Inspiration_Tree_phases/phase3.png";
-import phase4 from "@/assets/images/Inspiration_Tree_phases/phase4.png";
-import phase5 from "@/assets/images/Inspiration_Tree_phases/phase5.png";
-import phase6 from "@/assets/images/Inspiration_Tree_phases/phase6.png";
-import phase7 from "@/assets/images/Inspiration_Tree_phases/phase7.png";
-import phase8 from "@/assets/images/Inspiration_Tree_phases/phase8.png";
-import phase9 from "@/assets/images/Inspiration_Tree_phases/phase9.png";
-import phase10 from "@/assets/images/Inspiration_Tree_phases/phase10.png";
+import phase1 from "@/assets/images/Inspiration_Tree_phases/phase1.webp";
+import phase2 from "@/assets/images/Inspiration_Tree_phases/phase2.webp";
+import phase3 from "@/assets/images/Inspiration_Tree_phases/phase3.webp";
+import phase4 from "@/assets/images/Inspiration_Tree_phases/phase4.webp";
+import phase5 from "@/assets/images/Inspiration_Tree_phases/phase5.webp";
+import phase6 from "@/assets/images/Inspiration_Tree_phases/phase6.webp";
+import phase7 from "@/assets/images/Inspiration_Tree_phases/phase7.webp";
+import phase8 from "@/assets/images/Inspiration_Tree_phases/phase8.webp";
+import phase9 from "@/assets/images/Inspiration_Tree_phases/phase9.webp";
+import phase10 from "@/assets/images/Inspiration_Tree_phases/phase10.webp";
 
 interface Props {
   stage: number;

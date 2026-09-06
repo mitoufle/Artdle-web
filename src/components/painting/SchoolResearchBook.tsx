@@ -3,7 +3,7 @@ import { useGameStore } from "@/store";
 import { hasCapability } from "@/store/skillTreeSlice";
 import { getResearchById, getResearchName } from "@/config/schoolResearches";
 import { getSchoolBonus } from "@/core/schoolMultipliers";
-import bookImg from "@/assets/images/Book.png";
+import bookImg from "@/assets/images/Book.webp";
 import styles from "./SchoolResearchBook.module.css";
 
 /**
