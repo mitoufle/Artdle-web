@@ -87,11 +87,13 @@ export interface WorkshopSlice extends WorkshopState {
  *   - painters_apron   → apron
  *   - painters_boots   → boots
  */
-export const getUnlockedSlotKinds = (state: Pick<GameStore, "purchasedNodes">): ReadonlyArray<SlotKind> => {
+export const getUnlockedSlotKinds = (
+  state: Pick<GameStore, "purchasedNodes">,
+): ReadonlyArray<SlotKind> => {
   const out: SlotKind[] = ["brush"];
-  if (getNodeLevel(state, "gear_up") > 0)       out.push("palette");
-  if (getNodeLevel(state, "forget_pain") > 0)    out.push("easel");
-  if (getNodeLevel(state, "painters_hat") > 0)   out.push("hat");
+  if (getNodeLevel(state, "gear_up") > 0) out.push("palette");
+  if (getNodeLevel(state, "forget_pain") > 0) out.push("easel");
+  if (getNodeLevel(state, "painters_hat") > 0) out.push("hat");
   if (getNodeLevel(state, "painters_apron") > 0) out.push("apron");
   if (getNodeLevel(state, "painters_boots") > 0) out.push("boots");
   return out;
@@ -122,7 +124,9 @@ export const getEquippedContribution = (
 ): number => {
   const hasSocks = getNodeLevel(state, "socks") > 0;
   let total = 0;
-  for (const [slot, item] of Object.entries(state.equipped) as Array<[SlotKind, Item | undefined]>) {
+  for (const [slot, item] of Object.entries(state.equipped) as Array<
+    [SlotKind, Item | undefined]
+  >) {
     if (!item) continue;
     const mult = hasSocks && slot === "boots" ? 1.5 : 1.0;
     for (const affix of item.affixes) {
@@ -151,8 +155,14 @@ export function getFusionTarget(
   if (!eq) return null;
   if (eq.tier !== invItem.tier) return null;
   if (eq.affixes.length !== invItem.affixes.length) return null;
-  const invKinds = invItem.affixes.map((a) => a.kind).sort().join(",");
-  const eqKinds  = eq.affixes.map((a) => a.kind).sort().join(",");
+  const invKinds = invItem.affixes
+    .map((a) => a.kind)
+    .sort()
+    .join(",");
+  const eqKinds = eq.affixes
+    .map((a) => a.kind)
+    .sort()
+    .join(",");
   if (invKinds === eqKinds) return eq;
   if (
     (eq.tier === "epic" || eq.tier === "legendary") &&
@@ -165,8 +175,14 @@ export function getFusionTarget(
 
 /** True iff the drop and equipped item differ on their affix-kind multiset. */
 export function isCrossAffixFusion(invItem: Item, equippedItem: Item): boolean {
-  const invKinds = invItem.affixes.map((a) => a.kind).sort().join(",");
-  const eqKinds  = equippedItem.affixes.map((a) => a.kind).sort().join(",");
+  const invKinds = invItem.affixes
+    .map((a) => a.kind)
+    .sort()
+    .join(",");
+  const eqKinds = equippedItem.affixes
+    .map((a) => a.kind)
+    .sort()
+    .join(",");
   return invKinds !== eqKinds;
 }
 
@@ -286,13 +302,16 @@ export const createWorkshopSlice: StateCreator<GameStore, [], [], WorkshopSlice>
     const target = getFusionTarget(drop, state.equipped, state);
     if (!target) return false;
 
+    // Resolve the target's slot BEFORE spending. Every validation must complete
+    // ahead of any mutation — gold, and the rng() draws in the magnitude loop
+    // below (advancing the shared stream is a mutation too).
+    const targetSlot = (Object.entries(state.equipped) as Array<[SlotKind, Item | undefined]>).find(
+      ([, eq]) => eq?.id === target.id,
+    )?.[0];
+    if (!targetSlot) return false;
+
     const fuseCost = getFuseCost(target, state.workshopLevel, state);
     if (!state.spend("gold", fuseCost)) return false;
-
-    const targetSlot = (
-      Object.entries(state.equipped) as Array<[SlotKind, Item | undefined]>
-    ).find(([, eq]) => eq?.id === target.id)?.[0];
-    if (!targetSlot) return false;
 
     let newAffixes: ReadonlyArray<{ kind: AffixKind; magnitude: number }>;
     if (isCrossAffixFusion(drop, target)) {

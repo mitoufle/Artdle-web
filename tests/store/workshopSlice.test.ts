@@ -10,7 +10,7 @@ import {
 import { setSeed } from "@/core/rng";
 import { big } from "@/core/bigNumber";
 import { AFFIX_MAGNITUDE_RANGE } from "@/config/workshopAffixes";
-import type { Item } from "@/store/workshopSlice";
+import type { Item, SlotKind } from "@/store/workshopSlice";
 
 function freshState() {
   useGameStore.setState({
@@ -851,5 +851,52 @@ describe("fusion — fuseItem action", () => {
     // normal band [0.10, 0.25): summed 140 → min gain round(140 × 0.10) = 14.
     // Last-wins bug would use 40 → round(40 × 0.10) = 4.
     expect(minGain).toBeGreaterThanOrEqual(14);
+  });
+});
+
+describe("fusion — fuseItem validates fully before mutating (audit F4)", () => {
+  beforeEach(() => {
+    freshState();
+    setSeed(42);
+  });
+
+  it("does not spend gold when the equipped-slot reverse lookup fails", () => {
+    // Pins validation-before-mutation ordering. The state below is SYNTHETIC:
+    // `getFusionTarget` reads `equipped[drop.slot]` (which resolves through the
+    // prototype chain) while the reverse lookup uses `Object.entries` (own
+    // enumerable keys only), so the target is found but its slot is not. That
+    // divergence is unreachable in normal play — which is exactly why the
+    // ordering bug went unnoticed: the old code spent gold, then hit the
+    // `if (!targetSlot) return false` bail-out with the gold already gone.
+    const drop: Item = {
+      id: "drop-1",
+      slot: "brush",
+      tier: "magic",
+      affixes: [{ kind: "+sell_price%", magnitude: 20 }],
+      fuseCount: 0,
+    };
+    const eq: Item = {
+      id: "eq-1",
+      slot: "brush",
+      tier: "magic",
+      affixes: [{ kind: "+sell_price%", magnitude: 12 }],
+      fuseCount: 0,
+    };
+    // `brush` lives on the prototype: readable by key, invisible to Object.entries.
+    const equipped = Object.create({ brush: eq }) as Partial<Record<SlotKind, Item>>;
+    expect(equipped.brush).toBe(eq);
+    expect(Object.entries(equipped)).toEqual([]);
+
+    useGameStore.setState({
+      inventory: [drop],
+      equipped,
+      gold: big(10_000),
+      workshopLevel: 1,
+    });
+
+    expect(useGameStore.getState().fuseItem("drop-1")).toBe(false);
+    // The failed call must be a total no-op: gold untouched, drop still held.
+    expect(useGameStore.getState().gold.toNumber()).toBe(10_000);
+    expect(useGameStore.getState().inventory.map((i) => i.id)).toEqual(["drop-1"]);
   });
 });

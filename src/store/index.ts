@@ -28,20 +28,19 @@ export interface GameTick {
   tickAll: (deltaSeconds: number) => void;
 }
 
-export type GameStore =
-  & MetaSlice
-  & CurrencySlice
-  & HoverInfoSlice
-  & TreeSlice
-  & CanvasSlice
-  & OfficeSlice
-  & LifetimeStatsSlice
-  & SkillTreeSlice
-  & WorkshopSlice
-  & SchoolSlice
-  & StatsSlice
-  & AchievementSlice
-  & GameTick;
+export type GameStore = MetaSlice &
+  CurrencySlice &
+  HoverInfoSlice &
+  TreeSlice &
+  CanvasSlice &
+  OfficeSlice &
+  LifetimeStatsSlice &
+  SkillTreeSlice &
+  WorkshopSlice &
+  SchoolSlice &
+  StatsSlice &
+  AchievementSlice &
+  GameTick;
 
 export const SAVE_VERSION = 30;
 const SAVE_KEY = "artdle-save";
@@ -111,9 +110,7 @@ export const migrate = (persisted: unknown, fromVersion: number): GameStore => {
       Array.isArray(affixes)
         ? affixes.filter(
             (a) =>
-              a !== null &&
-              typeof a === "object" &&
-              (a as { kind?: unknown }).kind !== "+size%",
+              a !== null && typeof a === "object" && (a as { kind?: unknown }).kind !== "+size%",
           )
         : [];
 
@@ -209,8 +206,10 @@ export const migrate = (persisted: unknown, fromVersion: number): GameStore => {
     // on a GameStore-shaped argument). Approximate: if inspiration crosses the
     // base 10,000 threshold OR ascendCount > 0, unlock ascension.
     const hasInspiThreshold = inspiration.gte(10_000);
-    next.unlockedAscension = ascendCount > 0 || hasInspiThreshold || next.unlockedAscension === true;
-    next.unlockedConstellation = ascendCount > 0 || fame.gte(1) || next.unlockedConstellation === true;
+    next.unlockedAscension =
+      ascendCount > 0 || hasInspiThreshold || next.unlockedAscension === true;
+    next.unlockedConstellation =
+      ascendCount > 0 || fame.gte(1) || next.unlockedConstellation === true;
     state = next;
   }
 
@@ -230,10 +229,11 @@ export const migrate = (persisted: unknown, fromVersion: number): GameStore => {
     // reconcileRoster() (run post-hydration and after buyNode) spawns fresh
     // level-1 workers for each currently-unlocked roster_slot. Worker XP/level
     // and skill-node refunds are handled in Phase C.
-    const {
-      officeLevel: _ol, officeXp: _ox, queue: _q, trickleTimer: _tt, ...rest
-    } = state;
-    void _ol; void _ox; void _q; void _tt;
+    const { officeLevel: _ol, officeXp: _ox, queue: _q, trickleTimer: _tt, ...rest } = state;
+    void _ol;
+    void _ox;
+    void _q;
+    void _tt;
     state = { ...rest, roster: [] };
   }
 
@@ -252,7 +252,9 @@ export const migrate = (persisted: unknown, fromVersion: number): GameStore => {
       bookkeeper: [7000, 8000, 9000, 10000],
       gold_diggers: [10000],
     };
-    const purchasedNodes = (state as Record<string, unknown>).purchasedNodes as Record<string, number> | undefined;
+    const purchasedNodes = (state as Record<string, unknown>).purchasedNodes as
+      | Record<string, number>
+      | undefined;
     if (purchasedNodes && typeof purchasedNodes === "object") {
       let refund = 0;
       const cleaned: Record<string, number> = { ...purchasedNodes };
@@ -283,9 +285,10 @@ export const migrate = (persisted: unknown, fromVersion: number): GameStore => {
         const w = entry as Record<string, unknown>;
         return {
           ...w,
-          name: typeof w.name === "string"
-            ? w.name
-            : WORKER_NAME_POOL[Math.floor(Math.random() * WORKER_NAME_POOL.length)],
+          name:
+            typeof w.name === "string"
+              ? w.name
+              : WORKER_NAME_POOL[Math.floor(Math.random() * WORKER_NAME_POOL.length)],
           avatar: typeof w.avatar === "number" ? w.avatar : 1 + Math.floor(Math.random() * 4),
         };
       }),
@@ -304,7 +307,9 @@ export const migrate = (persisted: unknown, fromVersion: number): GameStore => {
       if (!Array.isArray(it.affixes)) return item;
       return { ...it, affixes: aggregateAffixes(it.affixes.filter(isAffix)) };
     };
-    const inventory = Array.isArray(state.inventory) ? state.inventory.map(fixItem) : state.inventory;
+    const inventory = Array.isArray(state.inventory)
+      ? state.inventory.map(fixItem)
+      : state.inventory;
     const equippedIn = (state.equipped ?? {}) as Record<string, unknown>;
     const equipped: Record<string, unknown> = {};
     for (const [slot, item] of Object.entries(equippedIn)) {
@@ -396,6 +401,11 @@ export const useGameStore = create<GameStore>()(
       migrate,
       partialize: (s) => {
         // Exclude transient hover-info + animation-trigger state, then pre-wrap Bigs as `{ __big: "..." }` markers.
+        // NOTE: `museBurstTimer` and `collaborativeStrokeAcc` used to be stripped
+        // here. They are NOT transient — they are live accumulators (remaining
+        // Muse Burst seconds; carry-over Collaborative Research strokes), and
+        // dropping them lost progress / cancelled an active buff on every reload.
+        // Don't re-add them to this list.
         const {
           hoverTitle: _t,
           hoverBody: _b,
@@ -404,8 +414,6 @@ export const useGameStore = create<GameStore>()(
           painterClocks: _pc,
           lastAscendRoll: _lar,
           devFreeNodes: _dfn,
-          museBurstTimer: _mbt,
-          collaborativeStrokeAcc: _csa,
           activeNotification: _an,
           notificationQueue: _nq,
           ...rest

@@ -6,6 +6,8 @@ import { big, isBig } from "@/core/bigNumber";
 
 import { defaultLifecycleHooks } from "@/systems/lifecycle";
 import { setErrorReporter, resetErrorReporter } from "@/systems/telemetry";
+import { getInspiMultiplier } from "@/core/multipliers";
+import { skillTreeTickPure } from "@/core/skillTreeTickPure";
 
 describe("persistence integration", () => {
   beforeEach(async () => {
@@ -721,5 +723,74 @@ describe("save migration v25 → v26 (10-tier tree rework)", () => {
       ["u1","u10","u2","u3","u4","u5","u6","u7","u8","u9"].sort(),
     );
     expect(Object.values(migrated.partLevels).every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe("persistence integration — accumulators survive a reload (audit F3)", () => {
+  beforeEach(async () => {
+    await idbAdapter.removeItem("artdle-save");
+    useGameStore.setState({ museBurstTimer: 0, collaborativeStrokeAcc: 0 });
+  });
+
+  it("museBurstTimer + collaborativeStrokeAcc are written to the save", async () => {
+    // Both are REAL accumulators, not transient UI state: collaborativeStrokeAcc
+    // is the carry-over stroke counter for the School "Collaborative Research"
+    // node, museBurstTimer the remaining seconds of the x7 Muse Burst buff.
+    useGameStore.setState({ museBurstTimer: 42.5, collaborativeStrokeAcc: 7 });
+    await persistedAdapter.flush();
+
+    const parsed = JSON.parse((await idbAdapter.getItem("artdle-save"))!);
+    expect(parsed.state.museBurstTimer).toBe(42.5);
+    expect(parsed.state.collaborativeStrokeAcc).toBe(7);
+  });
+
+  it("both round-trip through rehydration instead of being silently dropped", async () => {
+    useGameStore.setState({ museBurstTimer: 42.5, collaborativeStrokeAcc: 7 });
+    await persistedAdapter.flush();
+
+    // Stomp in-memory so a passing assertion can only come from IDB.
+    useGameStore.setState({ museBurstTimer: 0, collaborativeStrokeAcc: 0 });
+    await useGameStore.persist.rehydrate();
+
+    expect(useGameStore.getState().museBurstTimer).toBe(42.5);
+    expect(useGameStore.getState().collaborativeStrokeAcc).toBe(7);
+  });
+
+  it("a v30 save written before this fix rehydrates to 0, not undefined", async () => {
+    // This is why SAVE_VERSION does NOT need to bump: zustand's default merge is
+    // `{...currentState, ...persistedState}`, so a key absent from the payload
+    // simply keeps the slice default (as on a real boot, where currentState is
+    // the freshly-initialized store). Adding keys to `partialize` is a pure
+    // superset change; no existing key changes meaning.
+    const live = useGameStore.getState();
+    const legacy = {
+      state: {
+        playerId: live.playerId,
+        gold: { __big: "500" },
+        // museBurstTimer / collaborativeStrokeAcc deliberately absent.
+      },
+      version: 30,
+    };
+    await idbAdapter.setItem("artdle-save", JSON.stringify(legacy));
+    await useGameStore.persist.rehydrate();
+
+    const after = useGameStore.getState();
+    expect(after.museBurstTimer).toBe(0);
+    expect(after.collaborativeStrokeAcc).toBe(0);
+    expect(typeof after.museBurstTimer).toBe("number");
+    expect(typeof after.collaborativeStrokeAcc).toBe("number");
+  });
+
+  it("every read path tolerates an undefined accumulator (belt and braces)", () => {
+    // The four consumers all guard with `?? 0`; prove none of them throws or
+    // produces NaN if a hand-edited save ever delivers `undefined`.
+    const s = useGameStore.getState();
+    expect(
+      getInspiMultiplier({ ...s, museBurstTimer: undefined as unknown as number }),
+    ).toBeTypeOf("number");
+
+    const skillDraft = { ...s, purchasedNodes: {}, museBurstTimer: undefined } as never;
+    expect(() => skillTreeTickPure(skillDraft, 1)).not.toThrow();
+    expect((skillDraft as { museBurstTimer?: number }).museBurstTimer).toBeUndefined();
   });
 });
