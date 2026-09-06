@@ -84,7 +84,7 @@ export default async function handler(
   // through a logged-in visitor's browser.
   const origin = req.headers.origin;
   if (typeof origin === "string" && origin.length > 0) {
-    let originHost: string | null = null;
+    let originHost: string | null;
     try {
       originHost = new URL(origin).host;
     } catch {
