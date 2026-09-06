@@ -10,6 +10,26 @@ content targets the live game directly, no v2 dependency. Starting prompt for a 
 > Quality axis. Read docs/specs/2026-04-25-canvas-design.md §7 for the source design. Use brainstorming →
 > writing-plans → subagent-driven-development.
 
+**Engine + security backlog (2026-06-02 audits).** Two documents: `docs/CODE_AUDIT-2026-06-02.md`
+(engine/store/systems, read in depth) and `docs/CODE_AUDIT-2026-06-02-companion.md` (the security surface the
+first one skipped, plus a status table correcting it). **Read the companion first** — it marks what is already
+closed. Its suggested order of attack:
+1. **S2 — dev design-writer endpoints + public tunnel.** The dev server runs `allowedHosts: true` and exposes
+   designer *write* endpoints that overwrite repo files. Only live while tunnelling, cheap to harden.
+2. **F1 — offline pays less than online.** The multi-painter scheduler is **not step-size invariant** and
+   `MAX_SALES_PER_TICK` clips throughput per replay step, so a long absence under-counts. Fix = absolute-time
+   scheduler. Note the **uncapped** elapsed window is a deliberate spec decision (recorded in CLAUDE.md) — don't
+   "fix" it by adding a cap without asking.
+3. **§1 — the `*Design.json` ⇄ hand-coded TS dual source of truth.** Highest bug-prevention ROI: **generate**
+   `skillTreeNodes.ts` / `skillClusters.ts` from the JSON at build time instead of hand-transcribing and
+   detecting drift with agreement tests. This is the single largest source of shipped bugs on record.
+4. **F2 — the live tick commits 5×`set()` per frame** through hand-maintained cherry-pick allowlists (~14 fields
+   in `canvasSlice.canvasTick`); adopt the catch-up path's single-draft-then-commit pattern.
+5. **CI gate** (suite + `tsc -b`, including `api/` typing) and **S1's durable limiter** — the shipped bug-report
+   rate limit is per-instance in-memory; the durable form is a shared KV keyed by IP.
+   Also open: **F3** — `partialize` drops real accumulators (`collaborativeStrokeAcc`, `museBurstTimer`), so they
+   reset on reload; **F4** — `fuseItem` spends gold before its last validation (currently unreachable).
+
 **Open follow-ups from the 2026-05-31 pm wave.**
 - **Fusion crit/combo over-cap on legacy saves.** The v30 migration caps duplicate crit/combo to the larger
   single roll — but a save *already* migrated under the earlier sum-everything build (`b042d0e`) has those values
@@ -18,24 +38,120 @@ content targets the live game directly, no v2 dependency. Starting prompt for a 
   magnitude-multiplier-dependent — discuss before building.
 - **Equipped-items flank tuning.** Position/size are CSS knobs in `EquippedItemsOverlay.module.css`
   (`--disc-size` now **72px**, `bottom`, `left`/`right`). The icon badge sits on a black disc with a small margin;
-  for edge-to-edge framing, crop the sprite cell tighter in `itemSprites.ts`. Locks are now the shared `PixelLock`
-  widget (silver shackle) everywhere.
+  for edge-to-edge framing, crop the sprite cell tighter in `itemSprites.ts`. Locks are the shared `PixelLock`
+  widget (silver shackle) everywhere. The discs now float + share a central white glow (`4d23564`).
 
-**Open follow-ups from the 2026-06-01 wave.**
-- **8 inert placeholder skill nodes await crafting.** `new_node`, `new_node_2…7`, and `technical_implementation`
-  (all in the **school** cluster now) render + are buyable but grant nothing. When the user crafts them in
-  `/dev/skill-designer` and re-saves, wire them like the others. **Designer default gotcha:** new nodes are created
-  with `clusterId: "inspiration"` — if they're parented into another cluster's tree, reassign their `clusterId` (in
-  BOTH `skillTreeNodes.ts` and `skillTreeDesign.json`) or the constellation layout piles them at the cluster center.
+**Open follow-ups from the 2026-06-01 / 06-02 waves.**
+- **13 inert placeholder skill nodes await crafting.** School: `new_node`, `new_node_2…7`, `technical_implementation`.
+  Office: `new_node_10`, `new_node_11`, `new_node_12`, `new_node_14`, `new_node_15`. They render + are buyable but
+  grant nothing. When the user crafts them in `/dev/skill-designer` and re-saves, wire them like the others.
+  **Designer default gotcha:** new nodes are created with `clusterId: "inspiration"` — if they're parented into
+  another cluster's tree, reassign their `clusterId` (in BOTH `skillTreeNodes.ts` and `skillTreeDesign.json`) or the
+  constellation layout piles them at the cluster center. Node-count pin in `skillClusters.test.ts` is **74**.
 - **Muse Burst ×7 covers the tree accrual rate only, not `poke_tree`'s flat grants** (those bypass `getInspiMultiplier`).
   Decide if that's intended; if not, also scale the poke grant in `skillTreeTickPure`.
+- **Over-cap workers are never trimmed.** `countCapability` now clamps each node's contribution to its `maxLevel`
+  (`30005d5`), so the *cap* is faithful to the live design — but a save that already spawned workers above the new
+  cap keeps them; no despawn path exists.
+- **Legacy workers hired between `a6c858e` and `8e249c2` are double-buffed.** In that window `reconcileRoster`
+  **baked** the base-stat node bonuses into `worker.stats` at hire; since `8e249c2` those bonuses are also added as a
+  live layer at every read — and nothing normalizes stored stats (`reconcileRoster` only self-heals names/avatars),
+  so such a worker counts them **twice, permanently**. `SAVE_VERSION` was not bumped, so no migration catches it.
+  Blast radius is one day of saves, and it never self-corrects. Fix options: a v31 migration that rebuilds
+  `worker.stats` from `createBaseStats(level)`, or accept it — decide before the next wave.
 
-**Repo housekeeping (do soon).**
-- **Imported-but-untracked assets — fresh clone would fail to build.** `workerAvatarMap.ts` imports
-  `assets/images/Workers/worker_{2,3,4}.png` and `CanvasSoldSfx.tsx` imports `assets/sounds/…`, but those files
-  are **untracked in git** (show as `??`). Deploys only work because `npx vercel --prod` uploads the local
-  working dir, not git. Commit them (also `assets/images/achievment icons/`).
+**Repo housekeeping.**
+- **Imported assets are now tracked** (`5dbbefc`): worker avatars 2-4 + `Canvas_sold.mp3`. The remaining untracked
+  files under `src/assets/` (`achievment icons/`, `Items_unique.png`, `Book - Copy.png`, a stray `.mp4`) are **not
+  referenced anywhere in `src/`** — verified by grep over every file type, CSS `url()` included — so a fresh clone
+  builds. Commit them when they get wired.
 - **Stale untracked plan files** in `docs/superpowers/plans/` (2026-05-17/23/25) — commit or delete.
+
+---
+
+## Office base-stat rework + audio pass + engine cleanup + code audits (2026-06-02) — SHIPPED
+
+> **All on `master`, deployed to production.** `master` HEAD = **`ff8a3de`**. Live bundle **`index-DmUWlEat.js`**
+> at https://artdle-web.vercel.app (deploy `npx vercel --prod` after **every** push — Vercel builds local code,
+> not from git); the hardened `api/report-bug` is live too (probe: a cross-origin `POST` returns **403**). Full
+> suite green at **1301 tests / 144 files**; `npx tsc -b` clean. **`SAVE_VERSION` stayed at 30** — no field was
+> added or reshaped, but `8e249c2` did change how stored worker stats are *interpreted*, and that shipped without
+> a migration (see the double-buff follow-up above). Two threads: **(a)** finishing the 2026-06-01 designer submission into the
+> **Office** tree, then reworking how its bonuses apply; **(b)** a **code audit + security companion**, with the
+> first findings actioned the same session. Also covers two UI commits that landed *after* the 06-01 entry below.
+
+**Late 06-01 UI (`5162701`, `4d23564`).** Tree stage thresholds + upgrade-tile inspi/sec now go through
+`formatShort` (K/M/B/T/Q) instead of raw `toFixed`; the upgrade tile shows its **live contribution**
+(level × rate × milestoneMult × globalInspiMult) and stays reactive to external modifiers via
+`useGameStore(getInspiMultiplier)`; a large **Tier N** badge sits bottom-right of the tree scene. On the canvas,
+each flank's three equipped-item discs **levitate** (staggered `discFloat`) around a soft white radial glow pooled
+at the triangle's centroid, mirroring the research book — both animations respect `prefers-reduced-motion`.
+
+**Office worker-progression nodes (`a6c858e`, `30005d5`, `3342e4f`).** Wired the designer save's Office branch:
+**food_regulation** (+1 native step to every base stat), **robin_hood** (5 lvls, +7% goldPct base each),
+**blury_hand** (+10% speed base), **learning_curve** (worker XP growth reduction — threaded through the real
+ascend pass, the preview, and both XP-bar displays so they can't drift), and **hire_manager** collapsed to a
+single roster slot with `employer_branding`/`sp500` also granting `roster_slot`. Source-JSON repairs came with it:
+deduped `learning_curve`, moved `employer_branding` into the office cluster (killing 4 cross-cluster edges),
+mirrored all 10 missing JSON nodes into the runtime as inert shells, dropped the orphaned `fast_learner`.
+Two immediate corrections followed: `countCapability` now **clamps each node's contribution to its `maxLevel`**
+(`30005d5`) — lowering `hire_manager` 4→1 meant legacy saves holding level 4 inflated the worker cap — and
+`learning_curve`'s reduction went **0.5 → 0.05** (`3342e4f`), because 0.5 flattened the XP growth multiplier
+1.5→1.0, i.e. a constant 1000 XP per level, perma-full XP bars and a ~1500-level jump on the next ascend.
+
+**Second designer submission — rebalances + new office mechanics (`4d8ac88`).** Renamed `new_node_8/9/13` →
+**ai_freelancer / work_ethic / handcrafted_brush**, reparented `sp500`, parented `handcrafted_brush` to
+`hire_manager` (fixing an office multi-root). Magnitude rebalances: `get_inspired` 50%→20%, `basic_technique`
+10%→5%, `muscle_memory` 10%→5%, `patron` 10%→50%. New mechanics: **ai_freelancer** banks +5 worker XP per
+completed canvas — a new *in-run* worker-XP path inside `canvasTickPure`; **work_ethic** +10% ascend XP via
+`worker_xp_mult`; **handcrafted_brush** +3% worker speed per level. **enlightenment** was reworked from an
+ascend-threshold reduction to **+2% inspiration per equipped item per level** (`getInspiMultiplier` now reads
+`equipped`).
+
+**Base-stat bonuses become a live layer (`8e249c2`, `0373694`).** The four worker-stat nodes were being **baked
+into a worker's stats at hire**, so existing workers never benefited. Workers now spawn with intrinsic base stats
+and the node bonuses are applied as a **live layer** (`applyBaseStatBonuses`) at every consumption point — the
+canvas tick (speed/crit/combo), `getWorkerGoldFactor` (gold), and the office/avatar displays — so buying or
+levelling a node instantly buffs the whole roster. `getWorkerBaseStatBonuses` moved into `core/multipliers`
+(re-exported from `officeSlice`) to break an `officeSlice`↔`multipliers` import cycle. `0373694` then renamed the
+family `spawn-*` → `base-stat-*` (the bonuses are roster-wide, not spawn-time) — no behavior change.
+
+**Canvas-sold SFX volume (`5465cb8`, `43f6fad`, `f7bb627`, `57d61f6`).** Four successive halvings by ear: boost
+**20 → 5 → 2.5 → 1.25 → 0.625**, cap 8 → 3. The first pass fixed a real bug (the sound was amplified ~4× at the
+default slider); the rest was taste. Still scaled by the music slider and silenced by mute/0.
+
+**Assets tracked (`5dbbefc`).** `worker_{2,3,4}.png` + `Canvas_sold.mp3` were imported by source but **untracked**
+— deploys only worked because `npx vercel --prod` uploads the working tree, not git, so a fresh clone would have
+failed to build. Now committed; genuinely-unreferenced assets deliberately left out.
+
+**Dead migration collapse (`c20fbd3`).** The v22→v23 step is an unconditional full wipe (`return {}`), so any save
+at `fromVersion < 23` ran the v2…v22 transform blocks **only to have their output discarded**, and never reached
+the v24+ blocks. Those ~250 lines were dead code. Replaced with the single v23 wipe (`src/store/index.ts` ~700→421
+lines); the live path is **v23→v30 only**. No behavior change — the migration tests already pinned `{}` for every
+`fromVersion < 23`.
+
+**Code audit + security companion (`f2cd310`, `ff8a3de`) and its first fixes (`a3994d0`).** The audit reads
+`core`/`store`/`systems` in depth and ranks findings by blast radius (top: the JSON⇄TS dual source of truth). The
+companion adds the **security** layer it skipped and corrects it where it had already gone stale — it recommends
+the dead-migration cleanup that `c20fbd3` had shipped one commit earlier, an ironic instance of the doc-drift it
+flags. Actioned the same session (`a3994d0`): `api/report-bug.ts` — the repo's only server code, an
+**unauthenticated GitHub-issue proxy** — got best-effort in-memory rate limiting (per-IP sliding window 5/10min +
+a global 60/hour token-quota guard), a **same-origin guard** against cross-origin browser POSTs, and stricter
+string-type validation on `title`/`body`. CLAUDE.md's scope section was corrected too: Office, School, audio,
+achievements and offline progress were still listed as out-of-scope, and the offline line claimed a "24h cap"
+that **does not exist** (the spec deliberately chose none) — now described as the uncapped adaptive-delta
+catch-up with its approximation caveat.
+
+**Lessons / gotchas.**
+- **Lowering a `maxLevel` is a save-compat event.** Stored node levels outlive the config; anything that *sums*
+  levels (`countCapability`) must clamp per node, and anything already spawned under the old cap stays spawned.
+- **"Applied at spawn" is almost always the wrong layer** for a roster-wide buff — a player expects a node
+  purchase to affect the workers they already have. Compute base stats once; apply node bonuses at every read.
+- **A balance knob expressed as a *reduction* can silently land on a degenerate floor** — `learning_curve` 0.5
+  took the growth multiplier to exactly 1.0 (constant XP per level). Always check what the extreme resolves to.
+- **An audit goes stale the moment it's written** if it isn't committed alongside the code it describes: this one
+  shipped recommending a fix that already existed. Commit audits *with* their first actioned finding, or
+  date-stamp the HEAD they were read against.
 
 ---
 
