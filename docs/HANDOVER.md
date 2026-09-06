@@ -2,6 +2,10 @@
 
 ## What's next
 
+**Deploy the 2026-09-06 remediation wave.** It is committed on `master` but **NOT deployed** — run
+`npx vercel --prod`, then re-check the two things this wave changed in production: `/dev/skill-designer` must no
+longer render the designer (it should redirect to `/tree`), and the tree/canvas art must load as `.webp`.
+
 **Next content wave — v1.2: Subjects + Quality axis.** Per `docs/PORT_PLAN.md` §2.1 and
 `docs/specs/2026-04-25-canvas-design.md` §7: **Subjects** (5 starter + 15 derived) with per-subject **10-tier
 mastery**, plus the **Quality axis**. The v2.0 visual redesign is **shelved** (confirmed 2026-05-29) — v1.2
@@ -10,25 +14,28 @@ content targets the live game directly, no v2 dependency. Starting prompt for a 
 > Quality axis. Read docs/specs/2026-04-25-canvas-design.md §7 for the source design. Use brainstorming →
 > writing-plans → subagent-driven-development.
 
-**Engine + security backlog (2026-06-02 audits).** Two documents: `docs/CODE_AUDIT-2026-06-02.md`
-(engine/store/systems, read in depth) and `docs/CODE_AUDIT-2026-06-02-companion.md` (the security surface the
-first one skipped, plus a status table correcting it). **Read the companion first** — it marks what is already
-closed. Its suggested order of attack:
-1. **S2 — dev design-writer endpoints + public tunnel.** The dev server runs `allowedHosts: true` and exposes
-   designer *write* endpoints that overwrite repo files. Only live while tunnelling, cheap to harden.
-2. **F1 — offline pays less than online.** The multi-painter scheduler is **not step-size invariant** and
+**Engine backlog still open (2026-06-02 audits).** Read `docs/CODE_AUDIT-2026-06-02-companion.md` first — but note
+its status table is now stale: **S2, F3 and F4 were closed on 2026-09-06**, as was the enforcement item. What
+remains, in order:
+1. **F1 — offline pays less than online.** The multi-painter scheduler is **not step-size invariant** and
    `MAX_SALES_PER_TICK` clips throughput per replay step, so a long absence under-counts. Fix = absolute-time
-   scheduler. Note the **uncapped** elapsed window is a deliberate spec decision (recorded in CLAUDE.md) — don't
+   scheduler. The **uncapped** elapsed window is a deliberate spec decision (recorded in CLAUDE.md) — don't
    "fix" it by adding a cap without asking.
-3. **§1 — the `*Design.json` ⇄ hand-coded TS dual source of truth.** Highest bug-prevention ROI: **generate**
+2. **§1 — the `*Design.json` ⇄ hand-coded TS dual source of truth.** Highest bug-prevention ROI: **generate**
    `skillTreeNodes.ts` / `skillClusters.ts` from the JSON at build time instead of hand-transcribing and
-   detecting drift with agreement tests. This is the single largest source of shipped bugs on record.
-4. **F2 — the live tick commits 5×`set()` per frame** through hand-maintained cherry-pick allowlists (~14 fields
+   detecting drift with agreement tests. Still the single largest source of shipped bugs on record.
+3. **F2 — the live tick commits 5×`set()` per frame** through hand-maintained cherry-pick allowlists (~14 fields
    in `canvasSlice.canvasTick`); adopt the catch-up path's single-draft-then-commit pattern.
-5. **CI gate** (suite + `tsc -b`, including `api/` typing) and **S1's durable limiter** — the shipped bug-report
-   rate limit is per-instance in-memory; the durable form is a shared KV keyed by IP.
-   Also open: **F3** — `partialize` drops real accumulators (`collaborativeStrokeAcc`, `museBurstTimer`), so they
-   reset on reload; **F4** — `fuseItem` spends gold before its last validation (currently unreachable).
+4. **S1's durable limiter** — the shipped `report-bug` rate limit is per-instance in-memory; the durable form is a
+   shared KV keyed by IP. `api/report-bug.ts` also still has **no direct test** (only `BugReportModal` is tested).
+
+**47 MB of unreferenced art still ships on every deploy.** `public/` is copied verbatim into `dist/`, but the app
+references only six files from it (`artdle_logo.webp`, four Currency PNGs, `assets/music/ambient.mp3`) plus the
+favicons. The other **102 files / 47 MB** are Godot-prototype leftovers, including 54 `.import` files that are pure
+Godot bookkeeping. Removing or relocating them takes `dist` from 60 MB to ~13 MB. Not done autonomously because
+deleting art is the user's call — everything is in git history, so it is reversible either way. Separately,
+`src/assets/images/Inspiration_Tree_phases/` holds **40** phase images while `TreeScene.tsx` imports **10**; the
+other 30 are repo weight only (Vite bundles only what is imported), so they cost clone time, not load time.
 
 **Open follow-ups from the 2026-05-31 pm wave.**
 - **Fusion crit/combo over-cap on legacy saves.** The v30 migration caps duplicate crit/combo to the larger
@@ -39,7 +46,7 @@ closed. Its suggested order of attack:
 - **Equipped-items flank tuning.** Position/size are CSS knobs in `EquippedItemsOverlay.module.css`
   (`--disc-size` now **72px**, `bottom`, `left`/`right`). The icon badge sits on a black disc with a small margin;
   for edge-to-edge framing, crop the sprite cell tighter in `itemSprites.ts`. Locks are the shared `PixelLock`
-  widget (silver shackle) everywhere. The discs now float + share a central white glow (`4d23564`).
+  widget (silver shackle) everywhere. The discs float + share a central white glow (`4d23564`).
 
 **Open follow-ups from the 2026-06-01 / 06-02 waves.**
 - **13 inert placeholder skill nodes await crafting.** School: `new_node`, `new_node_2…7`, `technical_implementation`.
@@ -50,22 +57,111 @@ closed. Its suggested order of attack:
   constellation layout piles them at the cluster center. Node-count pin in `skillClusters.test.ts` is **74**.
 - **Muse Burst ×7 covers the tree accrual rate only, not `poke_tree`'s flat grants** (those bypass `getInspiMultiplier`).
   Decide if that's intended; if not, also scale the poke grant in `skillTreeTickPure`.
-- **Over-cap workers are never trimmed.** `countCapability` now clamps each node's contribution to its `maxLevel`
+- **Over-cap workers are never trimmed.** `countCapability` clamps each node's contribution to its `maxLevel`
   (`30005d5`), so the *cap* is faithful to the live design — but a save that already spawned workers above the new
   cap keeps them; no despawn path exists.
-- **Legacy workers hired between `a6c858e` and `8e249c2` are double-buffed.** In that window `reconcileRoster`
-  **baked** the base-stat node bonuses into `worker.stats` at hire; since `8e249c2` those bonuses are also added as a
-  live layer at every read — and nothing normalizes stored stats (`reconcileRoster` only self-heals names/avatars),
-  so such a worker counts them **twice, permanently**. `SAVE_VERSION` was not bumped, so no migration catches it.
-  Blast radius is one day of saves, and it never self-corrects. Fix options: a v31 migration that rebuilds
-  `worker.stats` from `createBaseStats(level)`, or accept it — decide before the next wave.
+- **Double-buffed legacy workers — CLOSED as won't-fix (verdict 2026-09-06).** Workers hired between `a6c858e` and
+  `8e249c2` have the Office base-stat bonuses baked into `worker.stats` *and* applied as a live layer. A migration
+  was investigated and rejected: worker stats are **not** a pure function of level, so they cannot be rebuilt.
+  `applyStatLevelUp` draws five `rngPick` values per level from a `Date.now()`-seeded stream shared with canvas
+  crit and affix rolls (unreplayable); the baked amount used *hire-time* node levels, which are not stored;
+  `critChance` is clamped, so a saturated value can't be inverted; the bonus set itself changed between the two
+  commits; and `Worker` has no hire timestamp, so affected workers can't even be identified — a migration would
+  have to hit every worker and destroy level-earned growth for the majority who were never affected. Blast radius
+  is bounded (goldPct ≤ +0.36, speed ≤ +0.11, critChance +0.01 clamped, strokesPerCrit +1, comboChance +0.01) over
+  a **106-minute** window in which the player also had to buy one of three brand-new nodes *and* unlock a roster
+  slot. Doing nothing is the correct call.
 
 **Repo housekeeping.**
-- **Imported assets are now tracked** (`5dbbefc`): worker avatars 2-4 + `Canvas_sold.mp3`. The remaining untracked
-  files under `src/assets/` (`achievment icons/`, `Items_unique.png`, `Book - Copy.png`, a stray `.mp4`) are **not
-  referenced anywhere in `src/`** — verified by grep over every file type, CSS `url()` included — so a fresh clone
-  builds. Commit them when they get wired.
+- Untracked and unreferenced under `src/assets/`: `achievment icons/`, `Items_unique.png`, `Book - Copy.png`, a
+  stray `.mp4`. Nothing in `src/` references them (grep over every file type, CSS `url()` included), so a fresh
+  clone builds. Commit them when they get wired.
 - **Stale untracked plan files** in `docs/superpowers/plans/` (2026-05-17/23/25) — commit or delete.
+
+---
+
+## Audit remediation — WebP art, dev-route lockdown, CI gate (2026-09-06) — COMMITTED, NOT DEPLOYED
+
+> **On `master`, six commits `8642961`…`6a6d31e`. NOT deployed — run `npx vercel --prod`.** Full suite green at
+> **1326 tests / 146 files**; `npx tsc -b` clean; **`npm run lint` clean for the first time in months** (it was at
+> 45 errors). `SAVE_VERSION` unchanged at **30**. Main chunk **710 → 626 kB**, `dist` **103 → 60 MB**.
+> This wave came out of a fresh audit of the layer the 2026-06-02 audits skipped — UI, build, deps, assets —
+> written up in the terminal rather than as a doc; every finding below is its remediation.
+
+**Art is now WebP — 100 MB of PNG became 16 MB (`4542db8`).** 108 tracked PNGs re-encoded at quality 90, with
+dimensions and alpha verified per file *before* the original was deleted. The 10 tree phases were 1376×768 at
+~1.9 MB each, so every tier-up pulled ~2 MB down the wire; they are ~0.47 MB now. Deliberately left as PNG:
+`paint_cursor_32.png` (CSS `cursor: url()` support for WebP is not universal) and the tiny `public/` Currency
+icons plus `hero.png`, where WebP comes out *bigger*. `canvasArt.ts` globs its tier folders by extension, so those
+folders were converted wholesale to stay single-format — `getSketchUrl` determinism is unaffected (same basenames,
+same sort order). One trap worth remembering: a blanket `.png` → `.webp` rewrite also hit **absolute `public/`
+URLs**, which the conversion never touched; every reference was re-resolved against the filesystem afterwards
+(38/38 OK) and the four Currency icons were reverted.
+
+**The /dev designers were live in production (`3665027`).** `App.tsx` gated them on
+`location.pathname.startsWith("/dev/")` — a **path** check, not an environment check — and imported all three
+statically. With `vercel.json` rewriting every path to `index.html`, `https://artdle-web.vercel.app/dev/skill-designer`
+rendered the skill-tree editor for anyone, unreleased design included (confirmed by grepping the deployed bundle
+for `Export design as JSON`). Routes moved to `src/dev/DevRoutes.tsx` behind
+`import.meta.env.DEV ? lazy(…) : null`, so a production build folds the branch away and drops the whole subtree —
+the string is gone from `dist` and the main chunk lost 84 kB. `main.tsx`'s boot-redirect exemption for `/dev/*` is
+DEV-gated too. `tests/App.devGate.test.tsx` covers both runtime branches via `vi.stubEnv` plus a source-shape
+assertion that fails if anyone re-adds a static designer import.
+
+**Dev design-writer endpoints are loopback-only (`3665027`, audit S2).** The three `configureServer` middlewares
+accepted any POST and overwrote `src/config/*.json`; with `allowedHosts: true` and a tunnelled dev server, anyone
+with the URL could rewrite repo files. They now share one guarded factory: loopback `Host` only, **any**
+`x-forwarded-*`/`forwarded` header is a rejection (tunnel clients rewrite `Host`, so a Host-only check would not
+hold), and a present `Origin` must match `Host`. The guard runs *before* the body is read.
+> **Workflow change you will notice:** the designers can no longer be driven from another machine — not over the
+> LAN (`192.168.1.15`) and not through a tunnel. Use them on the box running `vite dev`. The game itself is
+> unaffected; only the three save endpoints are locked.
+
+**There was no enforcement layer at all (`b821f7e`).** `vercel.json` ran `vite build`, so **production deploys
+never typechecked**; `api/report-bug.ts` was in **no tsconfig**, so `tsc -b` reported clean while never reading the
+repo's only server code; and `npm run lint` was in neither the build nor CI, so it had rotted to 45 errors. Now:
+`buildCommand` is `npm run build` (`tsc -b && vite build`), a new `tsconfig.api.json` (nodenext, same strictness
+flags, deliberately **no** `@/*` alias so server code cannot import browser code) is referenced from the root, lint
+covers `api/`, and `.github/workflows/ci.yml` runs lint → `tsc -b` → tests → build on push and PR with no
+`continue-on-error`. Coverage was proven by planting a type error in `api/` and watching plain `tsc -b` fail.
+**Consequence:** the deploy gate is wider than `src/` — a type error in `tests/` or `vite.config.ts` now fails a
+production deploy.
+
+**Lint is green on its merits (`6a6d31e`).** Not silenced: `WorkerRollReveal`'s "jump to the end" is derived during
+render instead of pushed into state from an effect; `AscendCinematicOverlay`'s phase-reset effect is replaced by a
+`key` that remounts the body; `WorkshopRoom`'s `helperState` object is inlined into both `useMemo` bodies. Only two
+sites got scoped disables, both because the code is *deliberately* what the rule forbids — `WorkerAvatars` and
+`useRevealQueue` mutate refs during render on purpose, and the disables point at the existing rationale comments.
+~28 `any` in tests became `DraftState` / `GameStore`, which immediately surfaced two holes the cast had been
+hiding (a possibly-null `activeResearch`, a readonly nested affix).
+
+**Deps (`8642961`).** `npm audit fix` cleared two high-severity react-router advisories (route-matching DoS, RSC
+CSRF bypass) inside the `^7.14.2` range — `npm audit --omit=dev` now reports zero. Removed
+`babel-plugin-react-compiler`, `@babel/core`, `@rolldown/plugin-babel`, `@types/babel__core`: installed but never
+wired anywhere, so the React Compiler was never actually enabled. `.mcp.json` is gitignored (secret-free today, but
+a `git add -A` footgun).
+
+**Store fixes (`df59430`).** `partialize` was dropping `collaborativeStrokeAcc` and `museBurstTimer` as if they
+were transient, so a reload silently lost the Collaborative Research carry-over and cancelled an active Muse Burst;
+both persist now, and `SAVE_VERSION` stays 30 because adding keys is a pure superset under the default merge and
+all four read paths already tolerate a missing key (traced, not assumed). `fuseItem` deducted gold before its last
+validation — and before the `rng()` draws, which advance a shared stream; every check now completes before any
+mutation.
+
+**Lessons / gotchas.**
+- **A subagent's last transcript line is not its final state.** One agent reported "let me consult the advisor
+  before making edits" and then died on a rate limit — but it had already edited seven files. Always diff the tree
+  after an agent fails; never trust the summary alone.
+- **A test that exercises a real write endpoint will write for real.** An intermediate version of the dev-writer
+  test POSTed a valid payload through the actual plugin config and truncated `schoolResearches.json` and
+  `achievementsDesign.json` to `[]`. Restored from `HEAD`; the final test writes only to a `mkdtemp` target. If a
+  designer spec ever looks empty, check git before re-authoring it.
+- **A refactor that renames a value must follow it to every read.** Deriving `shown` from `revealed` in
+  `WorkerRollReveal` left one render site still reading the raw counter, which broke skip mode. The suite caught
+  it — this is why the full run matters after a "mechanical" lint fix.
+- **`import.meta.env.DEV` is `true` under Vitest**, and Vitest never inlines it as a literal. A runtime gate can be
+  exercised with `vi.stubEnv`, but *absence from the bundle* is a build-time property — the only honest proof is
+  grepping `dist`.
 
 ---
 

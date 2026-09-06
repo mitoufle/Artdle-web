@@ -27,20 +27,29 @@
 
 ```
 src/
-├── main.tsx, App.tsx        # bootstrap (rehydration gate) + layout shell
+├── main.tsx, App.tsx        # bootstrap (rehydration gate) + route shell
 ├── core/                    # pure, no-React utilities (bigNumber, formatter, balance, rng, tickLoop, playerId)
 ├── config/                  # data only (treeStages, workshopAffixes, skillTreeNodes)
 ├── store/                   # Zustand slices + combined index.ts
-├── systems/                 # logic awkward inside slices (persistence, ascend)
-└── ui/                      # views, popups, widgets
+├── systems/                 # logic awkward inside slices (persistence, ascend, catchup)
+├── routes/                  # one component per route (tree, painting, ascension, constellation, achievements)
+├── components/              # feature UI, grouped by area (shell, tree, painting, constellation, ascension, catchup)
+├── dev/                     # /dev/* designer tooling — DEV builds only, never bundled for production
+├── ui/                      # cross-cutting widgets + hooks (PixelLock, CurrencyAmount, useMusic, …)
+├── styles/                  # design tokens
+└── assets/                  # art (WebP) + audio, imported through the bundler
 
+public/                      # served verbatim; also holds unused Godot-prototype art (see HANDOVER)
+api/                         # Vercel serverless functions (report-bug)
 tests/                       # mirrors src/ structure
 docs/
 ├── PORT_PLAN.md             # v1 spec
 ├── HANDOVER.md              # state-of-the-project
+├── CODE_AUDIT-*.md          # point-in-time audits
 ├── specs/                   # source design specs (reference)
 ├── superpowers/plans/       # implementation plans
 └── agent_docs/              # focused topic guides — see below
+design_handoff_artdle/       # design handoff (mockups + tokens), reference only
 ```
 
 ## Key conventions and pitfalls
