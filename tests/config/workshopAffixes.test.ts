@@ -91,7 +91,7 @@ describe("FUSE_MAGNITUDE_PCT_RANGE", () => {
 });
 
 import {
-  AFFIX_SYMBOL, AFFIX_COLOR, AFFIX_SYMBOL_SCALE,
+  AFFIX_SYMBOL, AFFIX_COLOR,
 } from "@/config/workshopAffixes";
 
 describe("workshopAffixes — crit_chunks replaces crit_chance", () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { create } from "zustand";
-import { createStatsSlice, type StatsSlice, initialStatsLifetime, initialStatsRun } from "@/store/statsSlice";
+import { createStatsSlice, type StatsSlice } from "@/store/statsSlice";
 import { big } from "@/core/bigNumber";
 
 function makeStore() {

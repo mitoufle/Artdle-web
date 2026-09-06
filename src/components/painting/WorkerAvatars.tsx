@@ -85,9 +85,14 @@ export function WorkerAvatars(): JSX.Element | null {
       aria-hidden="true"
     >
       <div className={styles.columnLeft} data-testid="worker-column-left">
+        {/* eslint-disable-next-line react-hooks/refs -- renderAvatar reads/writes
+            prevClocks + procNonce during render on purpose; see the NOTE above the
+            useRef declarations for why an effect is the wrong tool here. */}
         {left.map(renderAvatar)}
       </div>
       <div className={styles.columnRight} data-testid="worker-column-right">
+        {/* eslint-disable-next-line react-hooks/refs -- same deliberate
+            render-phase ref mutation as the left column (see NOTE above). */}
         {right.map(renderAvatar)}
       </div>
     </div>

@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { DesignFile, DesignTier, DesignResearch } from "./types";
-import { EMPTY_DESIGN } from "./types";
 import { loadDraft, saveDraft, clearDraft, migrateDesign } from "./storage";
 import rawTiers from "@/config/schoolResearches.json";
 

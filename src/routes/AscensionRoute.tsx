@@ -39,8 +39,6 @@ function ascendHoverBody(): JSX.Element {
 
 export function AscensionRoute(): JSX.Element {
   const inspiration = useGameStore((s) => s.inspiration);
-  const fame = useGameStore((s) => s.fame);
-  const ascendCount = useGameStore((s) => s.ascendCount);
   const purchasedNodes = useGameStore((s) => s.purchasedNodes);
   const completedResearches = useGameStore((s) => s.completedResearches);
   const completedAchievements = useGameStore((s) => s.completedAchievements);

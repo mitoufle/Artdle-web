@@ -169,13 +169,12 @@ export function WorkshopRoom(): JSX.Element {
 
   const hasTaylorism = (purchasedNodes.taylorsim ?? 0) > 0;
 
-  const helperState = { purchasedNodes };
   const unlockedSlots = useMemo(
-    () => getUnlockedSlotKinds(helperState),
+    () => getUnlockedSlotKinds({ purchasedNodes }),
     [purchasedNodes],
   );
   const maxSlots = useMemo(
-    () => getMaxInventorySlots(helperState),
+    () => getMaxInventorySlots({ purchasedNodes }),
     [purchasedNodes],
   );
   const hasShredder = (purchasedNodes.shredder ?? 0) > 0;

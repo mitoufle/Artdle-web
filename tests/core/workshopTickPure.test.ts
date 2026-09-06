@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { workshopTickPure } from "@/core/workshopTickPure";
 import { useGameStore } from "@/store";
 import { big } from "@/core/bigNumber";
+import type { DraftState } from "@/core/pureMutations";
 
 describe("workshopTickPure", () => {
   it("no-op when taylorism not purchased", () => {
@@ -11,7 +12,7 @@ describe("workshopTickPure", () => {
       purchasedNodes: {},
       autoCraftTimer: 0,
       inventory: [],
-    } as any;
+    } as DraftState;
     workshopTickPure(draft, 60);
     expect(draft.autoCraftTimer).toBe(0);
     expect(draft.inventory.length).toBe(0);
@@ -25,7 +26,7 @@ describe("workshopTickPure", () => {
       autoCraftEnabled: false,
       autoCraftTimer: 0,
       inventory: [],
-    } as any;
+    } as DraftState;
     workshopTickPure(draft, 60);
     expect(draft.inventory.length).toBe(0);
   });
@@ -44,7 +45,7 @@ describe("workshopTickPure", () => {
       protectedTiers: {},
       workshopLevel: 1,
       workshopXp: 0,
-    } as any;
+    } as DraftState;
     workshopTickPure(draft, 60); // 6 intervals at TAYLORISM_INTERVAL_S=10s
     expect(draft.inventory.length).toBeGreaterThan(0);
   });
@@ -62,7 +63,7 @@ describe("workshopTickPure", () => {
       protectedTiers: {},
       workshopLevel: 1,
       workshopXp: 0,
-    } as any;
+    } as DraftState;
     workshopTickPure(draft, 60);
     expect(draft.inventory.length).toBeGreaterThan(0);
     expect(draft.gold.eq(big(0))).toBe(true);

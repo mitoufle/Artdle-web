@@ -47,8 +47,15 @@ export function BugReportModal({ open, onClose }: Props): JSX.Element | null {
   }, [open, onClose]);
 
   // Reset transient state whenever the modal is freshly opened.
+  // The effect (rather than a remount key or render-phase derivation) is
+  // deliberate: this component stays MOUNTED while closed so the half-typed
+  // `description` survives a close/reopen, so only the transient submit state
+  // may be cleared, and only on the open:false→true edge. A key on the whole
+  // component would also wipe the draft text; deriving `status` during render
+  // is impossible because it is driven by the async submit, not by props.
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
       setStatus("idle");
       setResultUrl(null);
     }

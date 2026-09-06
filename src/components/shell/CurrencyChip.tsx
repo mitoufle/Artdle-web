@@ -2,7 +2,6 @@ import type { JSX } from "react";
 import styles from "./CurrencyChip.module.css";
 import { Hoverable } from "@/ui/widgets/Hoverable";
 import { useGameStore } from "@/store";
-import { big } from "@/core/bigNumber";
 import { formatBig } from "@/core/formatter";
 import { inspiPerSec } from "@/core/balance";
 import { getInspiMultiplier } from "@/core/multipliers";

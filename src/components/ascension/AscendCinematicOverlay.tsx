@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { formatShort } from "@/core/formatter";
 import { WorkerRollReveal } from "./WorkerRollReveal";
@@ -14,23 +14,19 @@ interface Props {
   onDismiss: () => void;
 }
 
-export function AscendCinematicOverlay({
-  phase,
-  fameGain,
-  quote,
-  onDismiss,
-}: Props): JSX.Element | null {
+/**
+ * Keyed on `phase` so every phase change remounts the body — that remount is
+ * what resets `skip` / `revealDone` before each blackout. (It replaces a reset
+ * effect: `phase` only ever changes while the reveal is unmounted or idle, so
+ * the child's `onComplete` can't race the reset either way.)
+ */
+export function AscendCinematicOverlay(props: Props): JSX.Element | null {
+  return <CinematicBody key={props.phase ?? "idle"} {...props} />;
+}
+
+function CinematicBody({ phase, fameGain, quote, onDismiss }: Props): JSX.Element | null {
   const [skip, setSkip] = useState(false);
   const [revealDone, setRevealDone] = useState(false);
-
-  // Reset before each blackout (during the opening / idle phases, when the
-  // reveal is not mounted, so the child's onComplete can't race the reset).
-  useEffect(() => {
-    if (phase !== "blackout") {
-      setSkip(false);
-      setRevealDone(false);
-    }
-  }, [phase]);
 
   if (phase === null) return null;
 

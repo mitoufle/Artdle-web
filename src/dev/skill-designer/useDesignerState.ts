@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { DesignFile, DesignNode, NodeKind, StackingMode, DesignCluster } from "./types";
-import { EMPTY_DESIGN } from "./types";
 import { loadDraft, saveDraft, clearDraft } from "./storage";
 import { nextClusterRegion } from "./clusterRegion";
 import designJson from "@/config/skillTreeDesign.json";

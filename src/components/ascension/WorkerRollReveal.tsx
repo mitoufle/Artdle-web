@@ -45,6 +45,13 @@ export function WorkerRollReveal({ skip, onComplete }: Props): JSX.Element | nul
   const [revealed, setRevealed] = useState(0);
   const completedRef = useRef(false);
 
+  // "Jump to the end" is DERIVED, never written into state: pushing STEPS into
+  // `revealed` from an effect would be a cascading render. `skip` only ever
+  // goes false→true while mounted (the cinematic unmounts this reveal when it
+  // leaves the blackout phase), so nothing can walk `shown` backwards.
+  const jump = skip || prefersReducedMotion();
+  const shown = jump ? STEPS : revealed;
+
   const complete = (): void => {
     if (!completedRef.current) {
       completedRef.current = true;
@@ -58,11 +65,7 @@ export function WorkerRollReveal({ skip, onComplete }: Props): JSX.Element | nul
   }, [hasRoll]);
 
   useEffect(() => {
-    if (!hasRoll) return;
-    if (skip || prefersReducedMotion()) {
-      setRevealed(STEPS);
-      return;
-    }
+    if (!hasRoll || jump) return;
     const id = window.setInterval(() => {
       setRevealed((r) => {
         const next = Math.min(STEPS, r + 1);
@@ -71,12 +74,12 @@ export function WorkerRollReveal({ skip, onComplete }: Props): JSX.Element | nul
       });
     }, STEP_MS);
     return () => window.clearInterval(id);
-  }, [hasRoll, skip]);
+  }, [hasRoll, jump]);
 
   useEffect(() => {
-    if (hasRoll && revealed >= STEPS) complete();
+    if (hasRoll && shown >= STEPS) complete();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasRoll, revealed]);
+  }, [hasRoll, shown]);
 
   if (!hasRoll) return null;
 
@@ -103,7 +106,7 @@ export function WorkerRollReveal({ skip, onComplete }: Props): JSX.Element | nul
               {WORKER_STAT_KEYS.map((key, k) => {
                 const before = entry.statsBefore[key];
                 const after = entry.statsAfter[key];
-                const isRevealed = k < revealed;
+                const isRevealed = k < shown;
                 const up = isRevealed && after > before;
                 const delta = up ? formatWorkerStatDeltaShort(key, before, after) : null;
                 return (

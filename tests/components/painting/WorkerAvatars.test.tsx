@@ -3,7 +3,6 @@ import { render, screen, within, cleanup, act } from "@testing-library/react";
 import { useGameStore } from "@/store";
 import { createWorker } from "@/store/officeSlice";
 import { WorkerAvatars } from "@/components/painting/WorkerAvatars";
-import { big } from "@/core/bigNumber";
 import { workerXpToNext } from "@/core/balance";
 
 afterEach(cleanup);

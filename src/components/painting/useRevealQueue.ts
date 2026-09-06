@@ -130,9 +130,17 @@ export function useRevealQueue({
   critCells,
 }: UseRevealQueueArgs): UseRevealQueueResult {
   const [state, dispatch] = useReducer(reducer, INITIAL);
+  // Latest-ref pattern, on purpose. The effect below must see the CURRENT
+  // cellOrder/critCells without listing them as deps — a new array identity
+  // every tick would restart the reveal. Writing the refs during render is safe
+  // here because they are only ever READ from effects, which run after a
+  // committed render: a render React throws away can only leave a value that
+  // the winning render overwrites before any reader sees it.
   const cellOrderRef = useRef(cellOrder);
+  // eslint-disable-next-line react-hooks/refs -- see NOTE above
   cellOrderRef.current = cellOrder;
   const critCellsRef = useRef(critCells);
+  // eslint-disable-next-line react-hooks/refs -- see NOTE above
   critCellsRef.current = critCells;
 
   useEffect(() => {

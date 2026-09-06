@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { schoolTickPure } from "@/core/schoolTickPure";
 import { useGameStore } from "@/store";
+import type { DraftState } from "@/core/pureMutations";
 
 describe("schoolTickPure", () => {
   it("no-op when no active research", () => {
-    const draft = { ...useGameStore.getState(), activeResearch: null } as any;
+    const draft = { ...useGameStore.getState(), activeResearch: null } as DraftState;
     schoolTickPure(draft, 60);
     expect(draft.activeResearch).toBe(null);
   });
@@ -13,9 +14,9 @@ describe("schoolTickPure", () => {
     const draft = {
       ...useGameStore.getState(),
       activeResearch: { id: "r1", remainingSeconds: 120 },
-    } as any;
+    } as DraftState;
     schoolTickPure(draft, 30);
-    expect(draft.activeResearch.remainingSeconds).toBe(90);
+    expect(draft.activeResearch?.remainingSeconds).toBe(90);
   });
 
   it("completes research and bumps stats when remaining hits 0", () => {
@@ -26,7 +27,7 @@ describe("schoolTickPure", () => {
       completedResearches: {},
       statsLifetime: { ...base.statsLifetime, schoolResearchesCompleted: 0 },
       statsRun: { ...base.statsRun, schoolResearchesCompleted: 0 },
-    } as any;
+    } as DraftState;
     schoolTickPure(draft, 5);
     expect(draft.activeResearch).toBe(null);
     expect(draft.completedResearches.r1).toBe(true);

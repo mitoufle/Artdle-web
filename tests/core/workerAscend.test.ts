@@ -8,7 +8,7 @@ import {
   previewAscendLevelGains,
 } from "@/core/workerAscend";
 import { createWorker } from "@/store/officeSlice";
-import { WORKER_BASELINE_XP_FRACTION, workerXpToNext } from "@/core/balance";
+import { workerXpToNext } from "@/core/balance";
 import { rng } from "@/core/rng";
 
 function workerWith(over: Partial<ReturnType<typeof createWorker>>) {

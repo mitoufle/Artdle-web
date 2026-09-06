@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { skillTreeTickPure, crossedSaleMilestone } from "@/core/skillTreeTickPure";
 import { big } from "@/core/bigNumber";
 import { useGameStore } from "@/store";
+import type { DraftState } from "@/core/pureMutations";
 
 describe("crossedSaleMilestone", () => {
   it("true only when a multiple of the interval is crossed", () => {
@@ -16,13 +17,13 @@ describe("crossedSaleMilestone", () => {
 
 describe("skillTreeTickPure — Muse Burst timer", () => {
   it("decrements museBurstTimer by delta, even when poke_tree is not owned", () => {
-    const draft = { ...useGameStore.getState(), purchasedNodes: {}, pokeTreeTimer: 0, museBurstTimer: 42 } as any;
+    const draft = { ...useGameStore.getState(), purchasedNodes: {}, pokeTreeTimer: 0, museBurstTimer: 42 } as DraftState;
     skillTreeTickPure(draft, 1);
     expect(draft.museBurstTimer).toBe(41);
   });
 
   it("floors museBurstTimer at 0 (never negative)", () => {
-    const draft = { ...useGameStore.getState(), purchasedNodes: {}, museBurstTimer: 0.5 } as any;
+    const draft = { ...useGameStore.getState(), purchasedNodes: {}, museBurstTimer: 0.5 } as DraftState;
     skillTreeTickPure(draft, 1);
     expect(draft.museBurstTimer).toBe(0);
   });
@@ -30,7 +31,7 @@ describe("skillTreeTickPure — Muse Burst timer", () => {
 
 describe("skillTreeTickPure", () => {
   it("no-op when poke_tree not purchased", () => {
-    const draft = { ...useGameStore.getState(), purchasedNodes: {}, pokeTreeTimer: 0 } as any;
+    const draft = { ...useGameStore.getState(), purchasedNodes: {}, pokeTreeTimer: 0 } as DraftState;
     skillTreeTickPure(draft, 60);
     expect(draft.pokeTreeTimer).toBe(0);
   });
@@ -42,7 +43,7 @@ describe("skillTreeTickPure", () => {
       pokeTreeTimer: 5,
       inspiration: big(0),
       lifetimeInspiration: big(0),
-    } as any;
+    } as DraftState;
     skillTreeTickPure(draft, 0);
     expect(draft.pokeTreeTimer).toBe(5);
     expect(draft.inspiration.toNumber()).toBe(0);
@@ -57,7 +58,7 @@ describe("skillTreeTickPure", () => {
       pokeTreeTimer: 0,
       inspiration: big(0),
       lifetimeInspiration: big(0),
-    } as any;
+    } as DraftState;
     skillTreeTickPure(draft, 31);
     expect(draft.inspiration.toNumber()).toBe(300);
     expect(draft.lifetimeInspiration.toNumber()).toBe(300);
@@ -72,7 +73,7 @@ describe("skillTreeTickPure", () => {
       pokeTreeTimer: 5,
       inspiration: big(0),
       lifetimeInspiration: big(0),
-    } as any;
+    } as DraftState;
     skillTreeTickPure(draft, 25);
     expect(draft.inspiration.toNumber()).toBe(1200);
     expect(draft.lifetimeInspiration.toNumber()).toBe(1200);
