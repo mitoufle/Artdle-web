@@ -41,10 +41,12 @@ if (typeof window !== "undefined") {
 // optional progress bar); when it fades away the player should see the same
 // scene every time — the inspiration tree — regardless of which sub-route
 // they were on before. Dev designer routes are exempt so /dev/* reloads
-// preserve the working URL.
+// preserve the working URL — but only in a DEV build: in production the
+// designers do not exist, so /dev/* must be redirected like any other path
+// (see the `import.meta.env.DEV` gate in App.tsx).
 if (
   typeof window !== "undefined" &&
-  !window.location.pathname.startsWith("/dev/") &&
+  !(import.meta.env.DEV && window.location.pathname.startsWith("/dev/")) &&
   window.location.pathname !== "/tree"
 ) {
   window.history.replaceState({}, "", "/tree");

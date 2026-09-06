@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { resumeTickLoop } from "@/core/tickLoop";
 import { TopBar } from "@/components/shell/TopBar";
@@ -12,10 +12,15 @@ import { PaintingRoute } from "@/routes/PaintingRoute";
 import { AscensionRoute } from "@/routes/AscensionRoute";
 import { ConstellationRoute } from "@/routes/ConstellationRoute";
 import { AchievementsRoute } from "@/routes/AchievementsRoute";
-import { SkillDesignerRoute } from "@/dev/skill-designer/SkillDesignerRoute";
-import { SchoolDesignerRoute } from "@/dev/school-designer/SchoolDesignerRoute";
-import { AchievementDesignerRoute } from "@/dev/achievement-designer/AchievementDesignerRoute";
 import styles from "./App.module.css";
+
+// The /dev/* designers are a dev-only tool. `import.meta.env.DEV` is inlined as
+// a literal at build time, so in production this ternary collapses to `null`
+// and the dynamic import below becomes unreachable code the bundler drops --
+// the designer subtree never reaches the shipped bundle. Guarding on the URL
+// path alone (as this used to) shipped the designers to production and let
+// anyone open them, since vercel.json rewrites every path to index.html.
+const DevRoutes = import.meta.env.DEV ? lazy(() => import("@/dev/DevRoutes")) : null;
 
 export function App(): JSX.Element {
   const location = useLocation();
@@ -33,13 +38,13 @@ export function App(): JSX.Element {
   // Secret "press F" achievement — disabled on /dev/* so designer inputs are safe.
   useSecretKeyAchievements(!isDev);
 
-  if (isDev) {
+  // In a production build `DevRoutes` is null, so /dev/* falls through to the
+  // app shell below, where the `path="*"` catch-all redirects to /tree.
+  if (DevRoutes && isDev) {
     return (
-      <Routes>
-        <Route path="/dev/skill-designer" element={<SkillDesignerRoute />} />
-        <Route path="/dev/school-designer" element={<SchoolDesignerRoute />} />
-        <Route path="/dev/achievement-designer" element={<AchievementDesignerRoute />} />
-      </Routes>
+      <Suspense fallback={null}>
+        <DevRoutes />
+      </Suspense>
     );
   }
 
