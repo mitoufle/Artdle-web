@@ -22,8 +22,14 @@ function fakeRes(): FakeRes {
   return {
     statusCode: 0,
     body: undefined,
-    status(code) { this.statusCode = code; return this; },
-    json(body) { this.body = body; return this; },
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
   };
 }
 
@@ -59,8 +65,8 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.stubEnv("GITHUB_TOKEN", "test-token");
   vi.stubEnv("GITHUB_REPO", "");
-  fetchMock = vi.fn(async () =>
-    new Response(JSON.stringify({ html_url: ISSUE_URL }), { status: 201 }),
+  fetchMock = vi.fn(
+    async () => new Response(JSON.stringify({ html_url: ISSUE_URL }), { status: 201 }),
   );
   vi.stubGlobal("fetch", fetchMock); // no request ever leaves the test
 });
@@ -84,7 +90,9 @@ describe("api/report-bug", () => {
   });
 
   it("accepts a same-origin POST", async () => {
-    const res = await call(await loadHandler(), { headers: { origin: "https://artdle-web.vercel.app" } });
+    const res = await call(await loadHandler(), {
+      headers: { origin: "https://artdle-web.vercel.app" },
+    });
     expect(res.statusCode).toBe(200);
   });
 
@@ -97,16 +105,26 @@ describe("api/report-bug", () => {
 
   it("returns 400 for a missing or non-string title/body", async () => {
     const handler = await loadHandler();
-    expect((await call(handler, { body: { title: 123, body: "x" }, ip: "198.51.100.1" })).statusCode).toBe(400);
-    expect((await call(handler, { body: { title: "t" }, ip: "198.51.100.2" })).statusCode).toBe(400);
+    expect(
+      (await call(handler, { body: { title: 123, body: "x" }, ip: "198.51.100.1" })).statusCode,
+    ).toBe(400);
+    expect((await call(handler, { body: { title: "t" }, ip: "198.51.100.2" })).statusCode).toBe(
+      400,
+    );
     expect((await call(handler, { body: undefined, ip: "198.51.100.3" })).statusCode).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("returns 413 when the title or body is too large", async () => {
     const handler = await loadHandler();
-    expect((await call(handler, { body: { title: "t", body: "x".repeat(30_001) }, ip: "198.51.100.4" })).statusCode).toBe(413);
-    expect((await call(handler, { body: { title: "t".repeat(201), body: "x" }, ip: "198.51.100.5" })).statusCode).toBe(413);
+    expect(
+      (await call(handler, { body: { title: "t", body: "x".repeat(30_001) }, ip: "198.51.100.4" }))
+        .statusCode,
+    ).toBe(413);
+    expect(
+      (await call(handler, { body: { title: "t".repeat(201), body: "x" }, ip: "198.51.100.5" }))
+        .statusCode,
+    ).toBe(413);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -129,7 +147,9 @@ describe("api/report-bug", () => {
   it("honors GITHUB_REPO", async () => {
     vi.stubEnv("GITHUB_REPO", "someone/elsewhere");
     await call(await loadHandler());
-    expect(fetchMock.mock.calls[0]![0]).toBe("https://api.github.com/repos/someone/elsewhere/issues");
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      "https://api.github.com/repos/someone/elsewhere/issues",
+    );
   });
 
   it("returns 502 when GitHub refuses, without leaking the token", async () => {
@@ -159,7 +179,9 @@ describe("api/report-bug", () => {
   it("enforces the global ceiling (60/hour across all IPs) to protect the token quota", async () => {
     const handler = await loadHandler();
     for (let i = 0; i < 60; i++) {
-      expect((await call(handler, { ip: `10.0.${Math.floor(i / 250)}.${i % 250}` })).statusCode).toBe(200);
+      expect(
+        (await call(handler, { ip: `10.0.${Math.floor(i / 250)}.${i % 250}` })).statusCode,
+      ).toBe(200);
     }
     expect((await call(handler, { ip: "10.9.9.9" })).statusCode).toBe(429);
   });
