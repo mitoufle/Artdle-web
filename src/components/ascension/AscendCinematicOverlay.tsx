@@ -35,7 +35,8 @@ function CinematicBody({ phase, fameGain, quote, onDismiss }: Props): JSX.Elemen
 
   const handleClick = (): void => {
     if (!isBlackout) return;
-    if (!revealDone) setSkip(true); // 1st click: skip the animation to the end
+    if (!revealDone)
+      setSkip(true); // 1st click: skip the animation to the end
     else onDismiss(); // 2nd click (or no level-ups): leave
   };
 

@@ -1,12 +1,7 @@
 import type { JSX } from "react";
 import { useEffect, useState } from "react";
 import { useGameStore, SAVE_VERSION } from "@/store";
-import {
-  buildBugReport,
-  issueBody,
-  issueTitle,
-  type BugReportContext,
-} from "@/core/bugReport";
+import { buildBugReport, issueBody, issueTitle, type BugReportContext } from "@/core/bugReport";
 import styles from "./BugReportModal.module.css";
 
 interface Props {
@@ -127,9 +122,7 @@ export function BugReportModal({ open, onClose }: Props): JSX.Element | null {
 
             <details className={styles.details}>
               <summary className={styles.summary}>What's included</summary>
-              <pre className={styles.context}>
-                {JSON.stringify(captureContext(), null, 2)}
-              </pre>
+              <pre className={styles.context}>{JSON.stringify(captureContext(), null, 2)}</pre>
             </details>
 
             {status === "error" && (
