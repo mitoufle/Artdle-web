@@ -80,6 +80,39 @@ other 30 are repo weight only (Vite bundles only what is imported), so they cost
 
 ---
 
+## Inventory upgrade indicator (2026-12-05) — SHIPPED
+
+> Spec: `docs/superpowers/specs/2026-12-05-inventory-upgrade-indicator-design.md`. Plan:
+> `docs/superpowers/plans/2026-12-05-inventory-upgrade-indicator.md`. `SAVE_VERSION` unchanged at **30**.
+
+**What it does.** In the Workshop, an inventory item glows gold (a pulse, static under
+`prefers-reduced-motion`) when equipping it would raise expected gold/s. Its hover panel adds
+`Upgrade: +X% gold/s over equipped` (`<0.1%` for tiny gains) or `Fills an empty slot.`
+
+**How "better" is decided (user decisions).** The user chose the **real gold/s gain**, not a weighted sum of
+affix magnitudes, computed by an **expected-value formula** rather than a simulation.
+- `src/core/upgradeEstimate.ts` — `expectedGoldPerSecond(state)` mirrors `canvasTickPure`'s painter list in
+  expectation: the player plus every roster worker, crit bonus chunks (integer `getCritChunks`, Socks on boots),
+  sales per canvas, the worker gold factor, and the combo chain's stationary distribution. Each painter's combo
+  chance is capped at 1 before the chunk-share mix, as the engine's per-painter roll implies.
+- `getUpgradeVerdict(item, state)`: locked slot → no glow; empty unlocked slot → always glows; occupied slot →
+  glows only if the swapped-in loadout beats the current one by more than `UPGRADE_EPSILON` (1e-9, relative).
+- It never calls `rng()`, so it cannot disturb the shared RNG stream.
+
+**Known limits.**
+- Two accepted approximations: the engine's "no crit roll on a canvas's last chunk" is ignored, and the painter
+  completing a sale is approximated by chunk share. The final review's Monte Carlo of the engine's combo rules
+  agreed to 3-4 decimals.
+- The empty-slot rule ("always glows") can be wrong in one late-game shape: when workers' combo chance is far
+  above the player's, a speed-only item shifts sale completions to the low-combo player and can lower gold/s by
+  a few percent. The rule was kept as approved; evaluating empty slots with the estimator is the fix if wanted.
+- Inspiration effects (Enlightenment's per-equipped-item bonus) are not part of "better".
+
+**Perf note.** `WorkshopRoom` subscribes to the roster's `stats` objects through `useShallow`, not to `roster`
+itself, which `canvasTickPure` replaces on every worker stroke.
+
+---
+
 ## Engine backlog — one shared tick, exact scheduler, Muse Burst offline, constellation graph (2026-12-05) — SHIPPED
 
 > **On `master` (fast-forward), commits `6fb5b51`…`793e0cd`. Deployed 2026-12-05 — live bundle `index-DMnBmsg8.js`, byte-identical name to the gated local build.** Plan: `docs/superpowers/plans/2026-12-05-engine-backlog.md`.
