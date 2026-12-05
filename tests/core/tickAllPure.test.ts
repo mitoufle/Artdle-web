@@ -6,6 +6,7 @@ import { cloneGameState } from "@/systems/catchupClone";
 import { applyRichState } from "../_fixtures/richGameState";
 import * as treeMod from "@/core/treeTickPure";
 import * as canvasMod from "@/core/canvasTickPure";
+import * as museMod from "@/core/museBurstPure";
 import * as skillMod from "@/core/skillTreeTickPure";
 import * as workshopMod from "@/core/workshopTickPure";
 import * as schoolMod from "@/core/schoolTickPure";
@@ -23,21 +24,23 @@ function deepFreeze(value: unknown, seen = new WeakSet<object>()): void {
 describe("tickAllPure", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("runs the subsystems in the pinned order: tree, canvas, skillTree, workshop, school", () => {
+  it("runs the subsystems in the pinned order: tree, canvas, museBurst, skillTree, workshop, school", () => {
     applyRichState();
     const spies = {
       tree: vi.spyOn(treeMod, "treeTickPure"),
       canvas: vi.spyOn(canvasMod, "canvasTickPure"),
+      museBurst: vi.spyOn(museMod, "museBurstTickPure"),
       skillTree: vi.spyOn(skillMod, "skillTreeTickPure"),
       workshop: vi.spyOn(workshopMod, "workshopTickPure"),
       school: vi.spyOn(schoolMod, "schoolTickPure"),
     };
     tickAllPure(cloneGameState(useGameStore.getState()), 0.1);
+    for (const spy of Object.values(spies)) expect(spy).toHaveBeenCalledTimes(1);
     const order = Object.entries(spies)
       .map(([name, spy]) => [name, spy.mock.invocationCallOrder[0] ?? Infinity] as const)
       .sort((a, b) => a[1] - b[1])
       .map(([name]) => name);
-    expect(order).toEqual(["tree", "canvas", "skillTree", "workshop", "school"]);
+    expect(order).toEqual(["tree", "canvas", "museBurst", "skillTree", "workshop", "school"]);
   });
 
   it("is a no-op on an idle frame (delta <= 0) and reports no signals", () => {

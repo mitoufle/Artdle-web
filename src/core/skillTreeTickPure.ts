@@ -26,10 +26,6 @@ export const crossedSaleMilestone = (before: number, after: number, interval: nu
 
 export function skillTreeTickPure(draft: DraftState, deltaSeconds: number): void {
   if (deltaSeconds <= 0) return;
-  // Muse Burst buff counts down every frame, independent of Poke-the-Tree.
-  if ((draft.museBurstTimer ?? 0) > 0) {
-    draft.museBurstTimer = Math.max(0, draft.museBurstTimer - deltaSeconds);
-  }
   const pokeLevel = draft.purchasedNodes.poke_tree ?? 0;
   if (pokeLevel === 0) return;
   const next = draft.pokeTreeTimer + deltaSeconds;

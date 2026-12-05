@@ -1,5 +1,5 @@
 import { inspiPerSec } from "@/core/balance";
-import { getInspiMultiplier } from "@/core/multipliers";
+import { getInspiMultiplierBase } from "@/core/multipliers";
 import {
   addCurrency,
   trackInspirationGainPure,
@@ -13,7 +13,9 @@ export function treeTickPure(draft: DraftState, deltaSeconds: number): void {
   if (deltaSeconds <= 0) return;
   const producing = getProducingParts(draft);
   if (producing.length > 0) {
-    const multiplier = getInspiMultiplier(draft);
+    // Unboosted: museBurstTickPure credits the Muse Burst boost for exactly the
+    // seconds it covered. Auto-growth below still reads the boosted rate via canGrowSapling.
+    const multiplier = getInspiMultiplierBase(draft);
     const rate = inspiPerSec(producing, multiplier);
     if (rate.gt(0)) {
       const gain = rate.mul(deltaSeconds);

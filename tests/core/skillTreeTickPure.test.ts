@@ -15,20 +15,6 @@ describe("crossedSaleMilestone", () => {
   });
 });
 
-describe("skillTreeTickPure — Muse Burst timer", () => {
-  it("decrements museBurstTimer by delta, even when poke_tree is not owned", () => {
-    const draft = { ...useGameStore.getState(), purchasedNodes: {}, pokeTreeTimer: 0, museBurstTimer: 42 } as DraftState;
-    skillTreeTickPure(draft, 1);
-    expect(draft.museBurstTimer).toBe(41);
-  });
-
-  it("floors museBurstTimer at 0 (never negative)", () => {
-    const draft = { ...useGameStore.getState(), purchasedNodes: {}, museBurstTimer: 0.5 } as DraftState;
-    skillTreeTickPure(draft, 1);
-    expect(draft.museBurstTimer).toBe(0);
-  });
-});
-
 describe("skillTreeTickPure", () => {
   it("no-op when poke_tree not purchased", () => {
     const draft = { ...useGameStore.getState(), purchasedNodes: {}, pokeTreeTimer: 0 } as DraftState;

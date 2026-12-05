@@ -12,10 +12,21 @@ import {
 import { applyBaseStatBonuses } from "@/core/workerModel";
 import { rng } from "@/core/rng";
 import { hasCapability } from "@/store/skillTreeSlice";
+import { MUSE_BURST_SALE_INTERVAL } from "@/core/skillTreeTickPure";
 import {
   addCurrency, trackSaleGoldPure,
   incrementStatPure, patchRunStatsPure, type DraftState,
 } from "@/core/pureMutations";
+
+/** What the canvas tick reports to its caller. */
+export interface CanvasTickResult {
+  /**
+   * Offsets (seconds from this call's window start, ascending, ≥ 0) of each
+   * sale that completed a multiple of MUSE_BURST_SALE_INTERVAL run sales —
+   * only when the player owns `muse_burst_buff`. Fed to museBurstTickPure.
+   */
+  museBurstArmsSeconds: number[];
+}
 
 /** Worker #1 strokes per −1s of research time, for Collaborative Research. */
 const COLLAB_STROKES_PER_SECOND = 10;
@@ -93,16 +104,16 @@ export function canvasTickPure(
   draft: DraftState,
   deltaSeconds: number,
   opts?: { playerOnly?: boolean },
-): void {
-  if (deltaSeconds <= 0) return;
+): CanvasTickResult {
+  if (deltaSeconds <= 0) return { museBurstArmsSeconds: [] };
   const budgetUs = secondsToUs(deltaSeconds);
-  if (budgetUs <= 0) return;
+  if (budgetUs <= 0) return { museBurstArmsSeconds: [] };
 
   const chunkCount = chunksPerCanvas(draft.canvasTier);
 
   // --- Build the painter list (multipliers are invariant across the tick) ---
   const playerInterval = chunkInterval(getCanvasSpeedMultiplier(draft));
-  if (playerInterval <= 0) return;
+  if (playerInterval <= 0) return { museBurstArmsSeconds: [] };
   const prevClocks = draft.painterClocks ?? {};
   const painter = (
     id: string, isPlayer: boolean, interval: number,
@@ -152,6 +163,11 @@ export function canvasTickPure(
 
   const workerStrokes: Record<string, number> = {};
 
+  const soldBefore = draft.statsRun.canvasesSold;
+  const museOwned = hasCapability(draft, "muse_burst_buff");
+  const museArms: number[] = [];
+  let nowUs = 0;          // µs of the stroke being resolved, relative to the window start
+
   let salesThisTick = 0;
   let critChunksThisTick = 0;       // PLAYER crit chunks only
   let tickGoldTotal = big(0);
@@ -170,6 +186,9 @@ export function canvasTickPure(
     lastSaleId += 1;
     lastSaleAmount = gain;
     salesThisTick += 1;
+    if (museOwned && (soldBefore + salesThisTick) % MUSE_BURST_SALE_INTERVAL === 0) {
+      museArms.push(Math.max(0, nowUs) / US_PER_S);
+    }
     progress = 0;
     critChunks = {};
     if (byPlayer && chain > localMaxCombo) localMaxCombo = chain;
@@ -177,7 +196,6 @@ export function canvasTickPure(
     chain = rng() < effChance ? chain + 1 : 0;
   };
 
-  let nowUs = 0;          // µs of the stroke being resolved, relative to the window start
   let strokes = 0;
   let clipped = false;
   for (;;) {
@@ -314,4 +332,5 @@ export function canvasTickPure(
   if (lastSaleAmount !== null) {
     draft.lastSale = { id: lastSaleId, amount: lastSaleAmount };
   }
+  return { museBurstArmsSeconds: museArms };
 }

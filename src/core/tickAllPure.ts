@@ -3,7 +3,7 @@ import { canvasTickPure } from "@/core/canvasTickPure";
 import { skillTreeTickPure } from "@/core/skillTreeTickPure";
 import { workshopTickPure } from "@/core/workshopTickPure";
 import { schoolTickPure } from "@/core/schoolTickPure";
-import { armMuseBurstOnMilestonePure } from "@/core/museBurstPure";
+import { museBurstTickPure } from "@/core/museBurstPure";
 import type { DraftState } from "@/core/pureMutations";
 
 /** What happened this tick that warrants an achievement evaluation. */
@@ -27,8 +27,8 @@ const NO_SIGNALS: TickSignals = Object.freeze({
  * `set()` per frame) and the offline catch-up (`runCatchupSimulation`). Both
  * paths run exactly this function, so live and offline cannot drift apart.
  *
- * Order is part of the contract (pinned by tests): tree → canvas (+ Muse
- * Burst) → skillTree → workshop → school.
+ * Order is part of the contract (pinned by tests): tree → canvas → museBurst →
+ * skillTree → workshop → school.
  *
  * Mutates `draft` copy-on-write: every nested write assigns a NEW object or
  * array, so callers may pass a shallow `{ ...state }` copy.
@@ -40,8 +40,8 @@ export function tickAllPure(draft: DraftState, deltaSeconds: number): TickSignal
   const researchBefore = draft.activeResearch?.id ?? null;
 
   treeTickPure(draft, deltaSeconds);
-  canvasTickPure(draft, deltaSeconds);
-  armMuseBurstOnMilestonePure(draft, soldBefore);
+  const canvas = canvasTickPure(draft, deltaSeconds);
+  museBurstTickPure(draft, deltaSeconds, canvas.museBurstArmsSeconds);
   skillTreeTickPure(draft, deltaSeconds);
   workshopTickPure(draft, deltaSeconds);
   schoolTickPure(draft, deltaSeconds);

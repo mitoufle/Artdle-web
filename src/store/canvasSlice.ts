@@ -8,7 +8,7 @@ import type { GameStore } from "@/store";
 import { type Big } from "@/core/bigNumber";
 import { getCanvasTrackUnlocked } from "@/store/skillTreeSlice";
 import { canvasTickPure } from "@/core/canvasTickPure";
-import { armMuseBurstOnMilestonePure } from "@/core/museBurstPure";
+import { museBurstTickPure } from "@/core/museBurstPure";
 
 export interface CanvasState {
   /**
@@ -122,8 +122,10 @@ export const createCanvasSlice: StateCreator<GameStore, [], [], CanvasSlice> = (
     set((state) => {
       const draft = { ...state } as GameStore;
       const soldBefore = draft.statsRun.canvasesSold;
-      canvasTickPure(draft, deltaSeconds, opts);
-      armMuseBurstOnMilestonePure(draft, soldBefore);
+      const result = canvasTickPure(draft, deltaSeconds, opts);
+      // canvasTick is a canvas-only advance (click-to-paint, tests): it does not
+      // move the buff clock — the frame tick owns that. Any arm is "now".
+      museBurstTickPure(draft, 0, result.museBurstArmsSeconds.map(() => 0));
       fired = draft.statsRun.canvasesSold !== soldBefore;
       return draft;
     });

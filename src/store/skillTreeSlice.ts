@@ -19,9 +19,8 @@ export interface SkillTreeState {
   pokeTreeTimer: number;
   /**
    * Seconds remaining on the Muse Burst inspiration buff (×7 while > 0).
-   * Set to MUSE_BURST_DURATION_S when a 100-canvas-sale milestone is crossed;
-   * ticked down each frame. Transient — excluded from persistence (no offline
-   * progress in v1), so it resets to 0 on reload.
+   * Armed and counted down solely by museBurstTickPure (a 100-canvas-sale
+   * milestone arms it to MUSE_BURST_DURATION_S). Persisted with the save.
    */
   museBurstTimer: number;
   /** Dev toggle — when true all node purchases skip the fame cost check. Not persisted. */

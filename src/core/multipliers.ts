@@ -68,16 +68,11 @@ const completedResearchCount = (state: Pick<GameStore, "completedResearches">): 
   Object.keys(state.completedResearches ?? {}).length;
 
 /**
- * Aggregate multiplier on inspiration accrual rate.
- *
- * Wiring:
- *   - get_inspired: +50% per level (additive). 5 levels = +250%.
- *   - zion (`zion_tree_milestone`): +10% per tree upgrade at level ≥ 100.
- *   - babylon_king (`babylon_inspi_bonus`): +100% per level (additive).
- *   - muse_burst (`museBurstTimer`): ×7 the whole rate while the buff is active.
- *   - workshop items: do NOT contribute (painting-only by design).
+ * Inspiration multiplier WITHOUT the Muse Burst buff. The tree tick accrues at
+ * this rate; museBurstTickPure credits the ×7 boost for exactly the seconds the
+ * buff covered.
  */
-export const getInspiMultiplier = (state: Pick<GameStore, "purchasedNodes" | "completedResearches" | "completedAchievements" | "partLevels" | "museBurstTimer" | "equipped">): number => {
+export const getInspiMultiplierBase = (state: Pick<GameStore, "purchasedNodes" | "completedResearches" | "completedAchievements" | "partLevels" | "equipped">): number => {
   const zionBonus = hasCapability(state, "zion_tree_milestone")
     ? ZION_INSPI_PER_MILESTONE * countTreeUpgradesAtLevel(state.partLevels, ZION_MILESTONE_LEVEL)
     : 0;
@@ -92,9 +87,21 @@ export const getInspiMultiplier = (state: Pick<GameStore, "purchasedNodes" | "co
     + zionBonus
     + getSchoolBonus(state, "+% inspiration gain")
     + getAchievementBonus(state, "inspi_pct");
-  const museBurstMult = (state.museBurstTimer ?? 0) > 0 ? MUSE_BURST_INSPI_MULT : 1;
-  return (1 + bonus) * museBurstMult;
+  return 1 + bonus;
 };
+
+/**
+ * Aggregate multiplier on inspiration accrual rate.
+ *
+ * Wiring:
+ *   - get_inspired: +50% per level (additive). 5 levels = +250%.
+ *   - zion (`zion_tree_milestone`): +10% per tree upgrade at level ≥ 100.
+ *   - babylon_king (`babylon_inspi_bonus`): +100% per level (additive).
+ *   - muse_burst (`museBurstTimer`): ×7 the whole rate while the buff is active.
+ *   - workshop items: do NOT contribute (painting-only by design).
+ */
+export const getInspiMultiplier = (state: Pick<GameStore, "purchasedNodes" | "completedResearches" | "completedAchievements" | "partLevels" | "museBurstTimer" | "equipped">): number =>
+  getInspiMultiplierBase(state) * ((state.museBurstTimer ?? 0) > 0 ? MUSE_BURST_INSPI_MULT : 1);
 
 /**
  * Multiplier on fame gained per ascend. Stacks additively:
