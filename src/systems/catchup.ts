@@ -1,11 +1,7 @@
 import { ZERO, type Big } from "@/core/bigNumber";
 import { useGameStore } from "@/store";
 import { cloneGameState } from "@/systems/catchupClone";
-import { treeTickPure } from "@/core/treeTickPure";
-import { canvasTickPure } from "@/core/canvasTickPure";
-import { skillTreeTickPure } from "@/core/skillTreeTickPure";
-import { workshopTickPure } from "@/core/workshopTickPure";
-import { schoolTickPure } from "@/core/schoolTickPure";
+import { tickAllPure } from "@/core/tickAllPure";
 
 /**
  * Aggregate result of a catch-up simulation. Bigs are deltas
@@ -64,11 +60,7 @@ export async function runCatchupSimulation(
   while (simulated < clampedElapsed) {
     for (let i = 0; i < BATCH_SIZE && simulated < clampedElapsed; i++) {
       const step = Math.min(delta, clampedElapsed - simulated);
-      treeTickPure(draft, step);
-      canvasTickPure(draft, step);
-      skillTreeTickPure(draft, step);
-      workshopTickPure(draft, step);
-      schoolTickPure(draft, step);
+      tickAllPure(draft, step);
       simulated += step;
     }
     onProgress(simulated / clampedElapsed);

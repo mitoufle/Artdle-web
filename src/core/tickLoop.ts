@@ -1,9 +1,8 @@
 /**
  * RAF-driven tick loop with explicit pause/resume.
- * v1 explicitly has NO offline catch-up: when paused, no ticking; on resume,
- * `_last` resets to `now` so the first post-resume frame is delta=0.
- *
- * The 24h F-style hybrid catch-up arrives in v2.0.
+ * When paused, no ticking. On resume `_last` resets to `now` (first frame
+ * delta ≈ 0); the elapsed hidden time is replayed separately by the uncapped
+ * catch-up in `src/systems/catchup.ts`.
  *
  * Lifecycle integration (visibilitychange/beforeunload) lives in
  * `src/systems/lifecycle.ts`. tickLoop is intentionally agnostic — callers

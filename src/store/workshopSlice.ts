@@ -226,15 +226,7 @@ function performCraft(
   set((s) => {
     const draft = { ...s } as GameStore;
     ok = performCraftPure(draft);
-    if (!ok) return {};
-    return {
-      gold: draft.gold,
-      inventory: draft.inventory,
-      workshopLevel: draft.workshopLevel,
-      workshopXp: draft.workshopXp,
-      statsLifetime: draft.statsLifetime,
-      statsRun: draft.statsRun,
-    };
+    return ok ? draft : {};
   });
   if (ok) get().evaluateAchievements();
   return ok;
@@ -381,15 +373,7 @@ export const createWorkshopSlice: StateCreator<GameStore, [], [], WorkshopSlice>
       const draft = { ...state } as GameStore;
       workshopTickPure(draft, deltaSeconds);
       crafted = draft.statsRun.workshopItemsCrafted !== before;
-      return {
-        autoCraftTimer: draft.autoCraftTimer,
-        gold: draft.gold,
-        inventory: draft.inventory,
-        workshopLevel: draft.workshopLevel,
-        workshopXp: draft.workshopXp,
-        statsLifetime: draft.statsLifetime,
-        statsRun: draft.statsRun,
-      };
+      return draft;
     });
     if (crafted) get().evaluateAchievements();
   },

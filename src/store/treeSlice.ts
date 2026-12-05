@@ -128,11 +128,7 @@ export const createTreeSlice: StateCreator<GameStore, [], [], TreeSlice> = (set,
     set((state) => {
       const draft = { ...state } as GameStore;
       treeTickPure(draft, deltaSeconds);
-      return {
-        currentStage: draft.currentStage,
-        inspiration: draft.inspiration,
-        lifetimeInspiration: draft.lifetimeInspiration,
-      };
+      return draft;
     });
   },
 

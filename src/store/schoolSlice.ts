@@ -70,21 +70,16 @@ export const createSchoolSlice: StateCreator<GameStore, [], [], SchoolSlice> = (
   },
 
   schoolTick: (delta) => {
-    const before = get().activeResearch?.id ?? null;
+    let completed = false;
     set((state) => {
       const draft = { ...state } as GameStore;
+      const before = draft.activeResearch?.id ?? null;
       schoolTickPure(draft, delta);
-      return {
-        activeResearch: draft.activeResearch,
-        completedResearches: draft.completedResearches,
-        statsLifetime: draft.statsLifetime,
-        statsRun: draft.statsRun,
-      };
+      completed = before !== null && draft.activeResearch === null;
+      return draft;
     });
     // Fire achievement evaluation only if a research just completed.
-    if (before !== null && get().activeResearch === null) {
-      get().evaluateAchievements();
-    }
+    if (completed) get().evaluateAchievements();
   },
 
   passExam: () => {

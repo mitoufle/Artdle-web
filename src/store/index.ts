@@ -17,13 +17,14 @@ import { big, isBig } from "@/core/bigNumber";
 import { TREE_STAGES } from "@/config/treeStages";
 import { WORKER_NAME_POOL } from "@/config/workerNames";
 import { aggregateAffixes, type Affix } from "@/core/workshopRoll";
+import { tickAllPure, type TickSignals } from "@/core/tickAllPure";
+import type { DraftState } from "@/core/pureMutations";
 
 export interface GameTick {
   /**
-   * Per-frame orchestrator. Calls `treeTick(delta)` first, then `canvasTick(delta)`.
-   * Order is part of the API contract and pinned by tests; future phases that
-   * depend on freshly-credited inspiration (none in Phase 2) require tree-first.
-   * Idle frames (delta ≤ 0) are no-ops via each child's own early-return guard.
+   * Per-frame orchestrator: runs `tickAllPure` (tree → canvas → skillTree →
+   * workshop → school) against one draft and commits it in a single `set()`.
+   * Idle frames (delta ≤ 0) are no-ops.
    */
   tickAll: (deltaSeconds: number) => void;
 }
@@ -377,20 +378,26 @@ export const useGameStore = create<GameStore>()(
       ...createStatsSlice(set, get, store),
       ...createAchievementSlice(set, get, store),
       tickAll: (deltaSeconds: number) => {
-        const s = get();
-        s.treeTick(deltaSeconds);
-        s.canvasTick(deltaSeconds);
-        s.skillTreeTick(deltaSeconds);
-        s.workshopTick(deltaSeconds);
-        s.schoolTick(deltaSeconds);
-        // Heartbeat: bound lastSeen staleness to 10s of simulated play.
-        // Skip on idle frames (delta=0) to avoid spurious set() calls.
-        if (deltaSeconds > 0) {
-          _heartbeatAccum += deltaSeconds;
-          if (_heartbeatAccum >= HEARTBEAT_INTERVAL_S) {
-            _heartbeatAccum = 0;
-            set({ lastSeen: Date.now() });
-          }
+        // Idle frame: nothing to simulate, no store write.
+        if (deltaSeconds <= 0) return;
+        // Heartbeat: bound lastSeen staleness to 10s of simulated play. Folded
+        // into the frame's single commit below.
+        _heartbeatAccum += deltaSeconds;
+        const heartbeat = _heartbeatAccum >= HEARTBEAT_INTERVAL_S;
+        if (heartbeat) _heartbeatAccum = 0;
+
+        let signals: TickSignals = { sold: false, crafted: false, researchCompleted: false };
+        // ONE commit per frame: run every subsystem against one draft (the same
+        // function the offline catch-up replays), then hand the WHOLE draft to
+        // set(). No hand-maintained field allowlist can drop a write.
+        set((state) => {
+          const draft = { ...state } as DraftState;
+          signals = tickAllPure(draft, deltaSeconds);
+          if (heartbeat) draft.lastSeen = Date.now();
+          return draft;
+        });
+        if (signals.sold || signals.crafted || signals.researchCompleted) {
+          get().evaluateAchievements();
         }
       },
     }),

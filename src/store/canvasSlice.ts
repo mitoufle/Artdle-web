@@ -6,9 +6,9 @@ import {
 } from "@/core/balance";
 import type { GameStore } from "@/store";
 import { type Big } from "@/core/bigNumber";
-import { getCanvasTrackUnlocked, hasCapability } from "@/store/skillTreeSlice";
+import { getCanvasTrackUnlocked } from "@/store/skillTreeSlice";
 import { canvasTickPure } from "@/core/canvasTickPure";
-import { crossedSaleMilestone, MUSE_BURST_SALE_INTERVAL, MUSE_BURST_DURATION_S } from "@/core/skillTreeTickPure";
+import { armMuseBurstOnMilestonePure } from "@/core/museBurstPure";
 
 export interface CanvasState {
   /**
@@ -86,10 +86,9 @@ export const initialCanvasState: CanvasState = Object.freeze({
 
 export interface CanvasSlice extends CanvasState {
   /**
-   * Per-frame canvas advance.
-   * One-sale-per-tick rule: even if `delta ≥ paintTime`, exactly one sale fires.
-   * Leftover is carried forward only when `< paintTime`; otherwise clamped to 0.
-   * No-ops on `delta <= 0` (avoids spurious persist writes on idle frames).
+   * Canvas-only advance used by click-to-paint (`{ playerOnly: true }`) and
+   * tests. The frame tick does NOT call this — it runs `tickAllPure`.
+   * No-op on `delta <= 0`.
    */
   canvasTick: (deltaSeconds: number, opts?: { playerOnly?: boolean }) => void;
   /** Validate → spend → mutate sell-price upgrade. No-op if gold < cost. */
@@ -121,36 +120,14 @@ export const createCanvasSlice: StateCreator<GameStore, [], [], CanvasSlice> = (
     if (deltaSeconds <= 0) return;
     let fired = false;
     set((state) => {
-      const before = state.statsRun.canvasesSold;
       const draft = { ...state } as GameStore;
+      const soldBefore = draft.statsRun.canvasesSold;
       canvasTickPure(draft, deltaSeconds, opts);
-      fired = draft.statsRun.canvasesSold !== before;
-      // Muse Burst: a crossed 100-sale milestone (re)arms the ×7 inspiration buff.
-      const museBurstTriggered =
-        hasCapability(state, "muse_burst_buff") &&
-        crossedSaleMilestone(before, draft.statsRun.canvasesSold, MUSE_BURST_SALE_INTERVAL);
-      return {
-        canvasProgress: draft.canvasProgress,
-        critChunks: draft.critChunks,
-        comboChain: draft.comboChain,
-        painterClocks: draft.painterClocks,
-        roster: draft.roster,
-        lastSale: draft.lastSale,
-        gold: draft.gold,
-        lifetimeGold: draft.lifetimeGold,
-        statsLifetime: draft.statsLifetime,
-        statsRun: draft.statsRun,
-        // Research acceleration (Sponsoring / Collaborative Research): canvasTickPure
-        // may have shaved time off the active research and advanced the stroke carry.
-        activeResearch: draft.activeResearch,
-        collaborativeStrokeAcc: draft.collaborativeStrokeAcc,
-        // Only set when triggered, so a normal frame doesn't clobber the
-        // countdown that skillTreeTick applies later this same frame.
-        ...(museBurstTriggered ? { museBurstTimer: MUSE_BURST_DURATION_S } : {}),
-      };
+      armMuseBurstOnMilestonePure(draft, soldBefore);
+      fired = draft.statsRun.canvasesSold !== soldBefore;
+      return draft;
     });
     if (fired) get().evaluateAchievements();
-    // NO MORE auto tier-up — tier-up is now an explicit player action.
   },
 
   upgradeSellPrice: () => {

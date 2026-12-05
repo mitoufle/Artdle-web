@@ -92,12 +92,7 @@ export const createSkillTreeSlice: StateCreator<GameStore, [], [], SkillTreeSlic
     set((state) => {
       const draft = { ...state } as GameStore;
       skillTreeTickPure(draft, deltaSeconds);
-      return {
-        pokeTreeTimer: draft.pokeTreeTimer,
-        museBurstTimer: draft.museBurstTimer,
-        inspiration: draft.inspiration,
-        lifetimeInspiration: draft.lifetimeInspiration,
-      };
+      return draft;
     });
   },
 
