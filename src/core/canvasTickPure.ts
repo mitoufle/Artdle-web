@@ -20,10 +20,31 @@ import {
 /** Worker #1 strokes per −1s of research time, for Collaborative Research. */
 const COLLAB_STROKES_PER_SECOND = 10;
 
-/** Cap on canvas-sales resolved in a single tick (catch-up clips at this). */
-const MAX_SALES_PER_TICK = 1000;
-/** Defensive cap on total strokes per tick (guards a degenerate interval→0). */
-const MAX_STROKES_PER_TICK = 1_000_000;
+/**
+ * The scheduler runs on an INTEGER MICROSECOND clock. Integer arithmetic is
+ * exact, so the order in which painters stroke — and therefore every RNG draw —
+ * depends only on the total simulated time, never on how that time was split
+ * into ticks. That is what lets the catch-up (10s/60s steps) reproduce live
+ * play (~16ms frames) stroke for stroke. `painterClocks` stays in seconds
+ * (UI-facing); each call converts in and out exactly.
+ */
+export const US_PER_S = 1_000_000;
+
+/**
+ * Pathological-state safety valve: the most strokes one call simulates.
+ * Realistic play is orders of magnitude below it (reaching it at a 60s catch-up
+ * step takes ~83k strokes/s). If it is ever hit, simulated time is CLIPPED at
+ * the last processed stroke — clocks stay consistent, the rest of the window is
+ * dropped — so a broken speed multiplier cannot hang the boot catch-up.
+ */
+export const MAX_STROKES_PER_CALL = 5_000_000;
+
+const secondsToUs = (s: number): number => Math.round(s * US_PER_S);
+/**
+ * Stroke interval in whole µs: floored (with float-noise tolerance) so a stroke
+ * that lands exactly on a window's end still fires, never below 1µs.
+ */
+const intervalToUs = (s: number): number => Math.max(1, Math.floor(s * US_PER_S + 1e-6));
 
 /** Reserved `painterClocks` key for the player painter (vs. worker uuids). */
 export const PLAYER_ID = "player";
@@ -32,8 +53,10 @@ export const PLAYER_ID = "player";
 interface Painter {
   id: string;
   isPlayer: boolean;
-  /** Seconds per stroke = chunkInterval(speed). */
-  interval: number;
+  /** Whole microseconds per stroke = chunkInterval(speed), floored. */
+  intervalUs: number;
+  /** Absolute µs (relative to this call's window start) of this painter's next stroke. */
+  nextUs: number;
   /** Per-stroke crit probability. */
   critChance: number;
   /** Bonus chunks filled on a crit (integer). */
@@ -44,8 +67,12 @@ interface Painter {
 
 /**
  * Discrete-event multi-painter canvas tick. The player and every worker paint
- * the SHARED canvas, each at its own `interval`. Within `deltaSeconds` we
- * repeatedly advance time to the soonest-stroking painter and apply its stroke.
+ * the SHARED canvas, each at its own interval. Within `deltaSeconds` we
+ * repeatedly jump to the soonest-stroking painter and apply its stroke. Time is
+ * an exact integer-µs clock (see `US_PER_S`), so the result is independent of how
+ * the elapsed time is split into calls; at most `MAX_STROKES_PER_CALL` strokes
+ * are simulated per call (a pathological-state valve that clips time, never
+ * leaves banked strokes).
  *
  * Gold is paid as a single lump on canvas completion (unchanged). Crit bonus
  * chunks spill across canvas boundaries (unchanged). `canvasProgress` is the
@@ -63,18 +90,32 @@ export function canvasTickPure(
   opts?: { playerOnly?: boolean },
 ): void {
   if (deltaSeconds <= 0) return;
+  const budgetUs = secondsToUs(deltaSeconds);
+  if (budgetUs <= 0) return;
 
   const chunkCount = chunksPerCanvas(draft.canvasTier);
 
   // --- Build the painter list (multipliers are invariant across the tick) ---
   const playerInterval = chunkInterval(getCanvasSpeedMultiplier(draft));
   if (playerInterval <= 0) return;
-  const painters: Painter[] = [{
-    id: PLAYER_ID, isPlayer: true, interval: playerInterval,
-    critChance: getCritChance(draft),
-    critChunks: getCritChunks(draft),
-    comboBase: getComboBaseChance(draft),
-  }];
+  const prevClocks = draft.painterClocks ?? {};
+  const painter = (
+    id: string, isPlayer: boolean, interval: number,
+    critChance: number, critChunks: number, comboBase: number,
+  ): Painter => {
+    const intervalUs = intervalToUs(interval);
+    // clock = seconds since this painter's last stroke ⇒ next stroke is
+    // (interval - clock) from now. May be ≤ 0 if the interval shrank (speed
+    // upgrade) — the stroke then fires immediately, as before.
+    return {
+      id, isPlayer, intervalUs, critChance, critChunks, comboBase,
+      nextUs: intervalUs - secondsToUs(prevClocks[id] ?? 0),
+    };
+  };
+  const painters: Painter[] = [painter(
+    PLAYER_ID, true, playerInterval,
+    getCritChance(draft), getCritChunks(draft), getComboBaseChance(draft),
+  )];
   // Manual click-to-paint (`playerOnly`) advances ONLY the player by one stroke:
   // workers are excluded from the painter list so their clocks never advance and
   // they never stroke. Without this, `canvasTick(playerInterval)` fast-forwarded
@@ -86,12 +127,9 @@ export function canvasTickPure(
       const eff = applyBaseStatBonuses(w.stats, baseBonuses);
       const interval = chunkInterval(eff.speed);
       if (interval <= 0) continue;
-      painters.push({
-        id: w.id, isPlayer: false, interval,
-        critChance: eff.critChance,
-        critChunks: eff.strokesPerCrit,
-        comboBase: eff.comboChance,
-      });
+      painters.push(painter(
+        w.id, false, interval, eff.critChance, eff.strokesPerCrit, eff.comboChance,
+      ));
     }
   }
 
@@ -107,14 +145,8 @@ export function canvasTickPure(
   let lastSaleId = draft.lastSale?.id ?? 0;
   let lastSaleAmount: Big | null = null;
 
-  const prevClocks = draft.painterClocks ?? {};
-  const clocks: Record<string, number> = {};
-  for (const p of painters) clocks[p.id] = prevClocks[p.id] ?? 0;
   const workerStrokes: Record<string, number> = {};
 
-  let budget = deltaSeconds;
-  let sales = 0;
-  let strokes = 0;
   let salesThisTick = 0;
   let critChunksThisTick = 0;       // PLAYER crit chunks only
   let tickGoldTotal = big(0);
@@ -132,7 +164,6 @@ export function canvasTickPure(
     tickGoldTotal = tickGoldTotal.add(gain);
     lastSaleId += 1;
     lastSaleAmount = gain;
-    sales += 1;
     salesThisTick += 1;
     progress = 0;
     critChunks = {};
@@ -141,35 +172,23 @@ export function canvasTickPure(
     chain = rng() < effChance ? chain + 1 : 0;
   };
 
-  // Terminate on the EVENT, not on `budget > 0`: a painter whose stroke falls at
-  // the exact end of the budget (chosenWait == budget — including the
-  // click-to-paint boundary `canvasTick(playerInterval)`) must still fire, and
-  // simultaneous painters (zero-wait after time advances) must all resolve before
-  // we stop. TIME_EPSILON absorbs float fuzz so `4.999… vs 5` can't mis-order.
-  const TIME_EPSILON = 1e-9;
-  while (sales < MAX_SALES_PER_TICK && strokes < MAX_STROKES_PER_TICK) {
-    // Pick the painter whose next stroke comes soonest. Tie-break: player
-    // first, then roster order — deterministic for catch-up reproducibility.
+  let nowUs = 0;          // µs of the stroke being resolved, relative to the window start
+  let strokes = 0;
+  let clipped = false;
+  for (;;) {
+    // The painter whose next stroke comes soonest. Tie-break: player first,
+    // then roster order (strict `<`) — exact integers make ties exact.
     let chosen = painters[0]!;
-    let chosenWait = chosen.interval - clocks[chosen.id]!;
     for (let i = 1; i < painters.length; i++) {
       const p = painters[i]!;
-      const wait = p.interval - clocks[p.id]!;
-      if (wait < chosenWait) { chosen = p; chosenWait = wait; }
+      if (p.nextUs < chosen.nextUs) chosen = p;
     }
-
-    // Next stroke is beyond the remaining budget → advance all clocks and stop.
-    if (chosenWait > budget + TIME_EPSILON) {
-      for (const p of painters) clocks[p.id]! += budget;
-      break;
-    }
-
-    // Advance time to the chosen painter's stroke. Resolves zero-wait
-    // simultaneity too (chosenWait == 0 leaves budget unchanged; each painter
-    // can be zero-wait at most once per instant since it resets to interval).
-    for (const p of painters) clocks[p.id]! += chosenWait;
-    budget -= chosenWait;
-    clocks[chosen.id] = 0;
+    // Nothing else lands in this window. The test is `>` so strokes at the exact
+    // window end (incl. the click-to-paint boundary) and simultaneous strokes all fire.
+    if (chosen.nextUs > budgetUs) break;
+    if (strokes >= MAX_STROKES_PER_CALL) { clipped = true; break; }
+    nowUs = chosen.nextUs;
+    chosen.nextUs += chosen.intervalUs;
     strokes += 1;
 
     const completedChunkIndex = progress;
@@ -183,7 +202,7 @@ export function canvasTickPure(
       onChunkComplete(completedChunkIndex, chosen.comboBase, chosen.isPlayer);
       let bonusLeft = chosen.critChunks;
       let filled = 1;
-      while (bonusLeft > 0 && sales < MAX_SALES_PER_TICK) {
+      while (bonusLeft > 0) {
         const bonusIndex = progress;
         critChunks[bonusIndex] = true;
         progress += 1;
@@ -209,7 +228,17 @@ export function canvasTickPure(
     }
   }
 
-  if (salesThisTick > 0 || critChunksThisTick > 0) {
+  if (clipped && import.meta.env.DEV) {
+    console.warn(`[canvasTickPure] clipped at ${MAX_STROKES_PER_CALL} strokes — check speed multipliers`);
+  }
+  // Seconds since each painter's last stroke, at the window end (or at the clip point).
+  const endUs = clipped ? nowUs : budgetUs;
+  const clocks: Record<string, number> = {};
+  for (const p of painters) clocks[p.id] = (endUs - (p.nextUs - p.intervalUs)) / US_PER_S;
+
+  // The streak can also be RESET by a plain player stroke in a call with no sale
+  // or crit; persist that too, or the streak would depend on how time is sliced.
+  if (salesThisTick > 0 || critChunksThisTick > 0 || localCritStreak !== draft.statsRun.currentCritStreak) {
     if (critChunksThisTick > 0) {
       incrementStatPure(draft, "lifetime", "critsLanded", critChunksThisTick);
       incrementStatPure(draft, "run", "critsLanded", critChunksThisTick);
