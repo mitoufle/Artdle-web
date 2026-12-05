@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { canvasTickPure, MAX_STROKES_PER_CALL } from "@/core/canvasTickPure";
+import { chunkInterval } from "@/core/balance";
+import { getCanvasSpeedMultiplier } from "@/core/multipliers";
 import { setSeed } from "@/core/rng";
 import { big } from "@/core/bigNumber";
 import { createWorker } from "@/store/officeSlice";
@@ -53,6 +55,7 @@ function run(speeds: number[], total: number, step: number, overrides: Partial<D
     crits: d.statsRun.critsLanded,
     maxCombo: d.statsRun.maxComboChain,
     maxCritStreak: d.statsRun.maxCritStreak,
+    currentCritStreak: d.statsRun.currentCritStreak,
     canvasProgress: d.canvasProgress,
     comboChain: d.comboChain,
     workerStrokes: d.roster.map((w) => w.strokesThisRun),
@@ -106,4 +109,30 @@ describe("canvasTickPure — pathological-state safety valve", () => {
       warn.mockRestore();
     }
   }, 30_000);
+});
+
+describe("canvasTickPure — click-to-paint keeps the player's stroke phase", () => {
+  it("N one-interval playerOnly clicks give exactly N strokes and leave the clock at 0", () => {
+    setSeed(7);
+    const d = draft([], { speedLevel: 2, critLevel: 0, comboLevel: 0, canvasTier: 12 });
+    const interval = chunkInterval(getCanvasSpeedMultiplier(d));
+    // The test only bites when the interval has a fractional µs part >= 0.5.
+    expect((interval * 1e6) % 1).toBeGreaterThanOrEqual(0.5);
+    for (let i = 1; i <= 5; i++) {
+      canvasTickPure(d, interval, { playerOnly: true });
+      expect(d.canvasProgress).toBe(i);
+      expect(d.painterClocks.player).toBe(0);
+    }
+  });
+});
+
+describe("canvasTickPure — crit streak reset is persisted", () => {
+  it("a plain player stroke with no sale or crit resets a standing streak", () => {
+    setSeed(3);
+    const d = draft([], { critLevel: 0, comboLevel: 0, canvasTier: 12 });
+    d.statsRun.currentCritStreak = 3;
+    canvasTickPure(d, 1000, { playerOnly: true });
+    expect(d.canvasProgress).toBeGreaterThan(0);
+    expect(d.statsRun.currentCritStreak).toBe(0);
+  });
 });

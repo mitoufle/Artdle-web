@@ -39,12 +39,17 @@ export const US_PER_S = 1_000_000;
  */
 export const MAX_STROKES_PER_CALL = 5_000_000;
 
-const secondsToUs = (s: number): number => Math.round(s * US_PER_S);
 /**
- * Stroke interval in whole µs: floored (with float-noise tolerance) so a stroke
- * that lands exactly on a window's end still fires, never below 1µs.
+ * The ONE seconds→µs converter (window budget, stroke intervals, clock round-trip).
+ * Floored with a 1e-3 µs tolerance: a stroke landing exactly on a window end still
+ * fires, float noise (a last catch-up step of 0.015999999999s) is absorbed, and a
+ * click of exactly one interval is exactly one interval — so click-to-paint keeps
+ * the player's stroke phase. Never Math.round: k·round(I) can overshoot a window
+ * end that the real timeline hits exactly.
  */
-const intervalToUs = (s: number): number => Math.max(1, Math.floor(s * US_PER_S + 1e-6));
+const secondsToUs = (s: number): number => Math.floor(s * US_PER_S + 1e-3);
+/** Stroke interval in whole µs, never below 1µs. */
+const intervalToUs = (s: number): number => Math.max(1, secondsToUs(s));
 
 /** Reserved `painterClocks` key for the player painter (vs. worker uuids). */
 export const PLAYER_ID = "player";

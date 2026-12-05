@@ -64,10 +64,9 @@ describe("canvasTickPure — solo characterization (frozen golden master)", () =
 });
 
 describe("canvasTickPure — step-size invariance (catch-up trustworthiness)", () => {
-  // Below the per-tick sales cap, the same total sim time must yield the same
-  // result regardless of step size — otherwise catch-up (10s/60s steps) diverges
-  // from live play (~16ms steps). The MAX_SALES_PER_TICK cap is the one known
-  // exception and is intentionally not exercised here (600s stays under it).
+  // The scheduler runs on an exact integer-microsecond clock and has no per-tick
+  // sales cap, so the same total sim time yields the same result regardless of
+  // step size — catch-up (10s/60s steps) reproduces live play (~16ms steps).
   it("0.1s, 1s, 5s, and 60s steps over 600s all agree", () => {
     const a = runSolo(600, 0.1);
     const b = runSolo(600, 1);
