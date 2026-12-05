@@ -111,9 +111,11 @@ const migrate = (persisted: unknown, fromVersion: number): GameStore => {
 
 ## Tick loop — RAF + visibilitychange
 
-`src/core/tickLoop.ts` runs on `requestAnimationFrame`. Each frame computes a delta in seconds (capped at 1s to avoid stutter-induced fast-forward) and calls a registered tick function.
+`src/core/tickLoop.ts` runs on `requestAnimationFrame`. Each frame computes a delta in seconds and calls the registered tick function, the store's `tickAll`. The delta is capped at 1s to avoid stutter-induced fast-forward.
 
-**Visibility:** when the tab hides, RAF stops. When it returns, the loop resumes from `now` — no offline catch-up in v1. The 24h F-style hybrid catch-up arrives in v2.0.
+**One draft, one commit per frame.** `tickAll` runs `tickAllPure(draft, delta)` (`src/core/tickAllPure.ts`) against a shallow `{ ...state }` draft, in the order tree → canvas → museBurst → skillTree → workshop → school. It then commits the whole draft in a single `set()`. There is no field allowlist anywhere. Achievements are evaluated once, after the commit, and only if something sold, crafted, or completed. Because the draft is a shallow copy, every pure tick writes nested state copy-on-write: it assigns a new object or array and never mutates in place. `tests/core/tickAllPure.test.ts` enforces this by deep-freezing the nested state.
+
+**Visibility:** when the tab hides, RAF stops. When it returns, the loop resumes from `now`, and the uncapped catch-up (`src/systems/catchup.ts`) replays the elapsed hidden time. The catch-up runs the same `tickAllPure` in larger steps against a cloned draft, then commits once. See CLAUDE.md for what is exact and what is approximate across step sizes.
 
 **Tick discipline:** the registered tick function should be deterministic — given the same delta, produces the same state change. No reads from `Date.now()` inside subsystem ticks; pass `delta` only.
 

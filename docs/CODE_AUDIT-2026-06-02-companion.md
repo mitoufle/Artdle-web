@@ -9,6 +9,11 @@ items. Findings are severity-sorted.
 > **Two items here were fixed the same session this was written** (commit `a3994d0`): the
 > `report-bug` rate limit (S1) and the CLAUDE.md offline-cap doc drift (part of F1). They are
 > marked **[FIXED a3994d0]** inline and kept in the record for traceability.
+>
+> **Status as of 2026-12-05: every finding here is closed except prior §5 (global mutable RNG) and S3
+> (accepted).** S2/F3/F4/§6 closed in the 2026-09-06 wave; F1/F2/§1/§3/§4 and the S1 test in the
+> 2026-12-05 engine-backlog wave. The status tables below are current; the finding bodies are kept
+> as written for the record.
 
 ---
 
@@ -21,11 +26,11 @@ the current file is **421 lines**.
 | Prior audit § | Verdict now |
 |---|---|
 | **§2 Dead migration code (~255 lines)** | **Already closed** in `c20fbd3` — one commit *before* the audit was committed. `store/index.ts:90` is the collapsed `if (fromVersion < 23) return {}` with a comment dating the removal to 2026-06-02. The audit recommends a shipped fix; don't action it. (An ironic instance of the §8 doc-drift it flags.) |
-| §1 JSON⇄TS dual source of truth | **Open.** |
-| §3 5×`set()`/frame + cherry-pick returns | **Open** — confirmed live in `canvasSlice.canvasTick:132–146` (~14 fields hand-listed) and `workshopSlice.performCraft:214`. |
-| §4 Multi-painter scheduler not step-invariant | **Open, and now load-bearing** (see F1). |
+| §1 JSON⇄TS dual source of truth | **FIXED `8e4c1ce` (2026-12-05)** — by user decision, not codegen: the constellation draws its graph (nodes, clusters, parent edges) from `SKILL_NODES`; `skillTreeDesign.json` supplies star positions only. A designer save can move a star but never change what is purchasable. The mirror tests keep the designer file honest. |
+| §3 5×`set()`/frame + cherry-pick returns | **FIXED `9a249a6` (2026-12-05)** — see F2. |
+| §4 Multi-painter scheduler not step-invariant | **FIXED `dee787d`/`fd6e495` (2026-12-05)** — see F1. |
 | §5 Global mutable RNG | **Open.** |
-| §6 `tsc -b` gating blind spot | **Open.** |
+| §6 `tsc -b` gating blind spot | **FIXED `b821f7e` (2026-09-06)** — the deploy and CI run `tsc -b`, `api/` included. |
 
 §1/§5/§6 substance is unchanged and not re-derived here.
 
@@ -164,13 +169,13 @@ they guard negatives and insufficient funds correctly.
 
 | # | Severity | Finding | Status |
 |---|---|---|---|
-| S1 | **HIGH** | `report-bug.ts` unauthenticated → issue/quota spam | Rate limit shipped `a3994d0`; durable KV fix open |
-| F1 | **HIGH** | Uncapped offline + 1000-sale/step clip → offline<online + unbounded boot sim | Docs fixed `a3994d0`; scheduler fix open |
-| S2 | MED (situational) | Dev write-endpoints + public tunnel + `allowedHosts:true` → repo file overwrite | Open |
-| F2 | MED | 5×`set()`/frame cherry-pick allowlists → silent dropped mutations (prior §3) | Open |
-| F3 | MED | `partialize` drops real accumulators (`collaborativeStrokeAcc`, `museBurstTimer`) | Open |
+| S1 | **HIGH** | `report-bug.ts` unauthenticated → issue/quota spam | Rate limit `a3994d0`; direct handler test `d43aeec` (2026-12-05). Durable KV limiter **not pursued — user decision 2026-12-05** |
+| F1 | **HIGH** | Uncapped offline + 1000-sale/step clip → offline<online + unbounded boot sim | **FIXED 2026-12-05** — integer-µs step-invariant scheduler, no sales clip (`dee787d`, `fd6e495`); per-call work valve incl. crit bonus chunks (`14c0fa2`). Elapsed window stays **uncapped by user decision** |
+| S2 | MED (situational) | Dev write-endpoints + public tunnel + `allowedHosts:true` → repo file overwrite | **FIXED `3665027` (2026-09-06)** |
+| F2 | MED | 5×`set()`/frame cherry-pick allowlists → silent dropped mutations (prior §3) | **FIXED `9a249a6` (2026-12-05)** — one `tickAllPure` + one `set()` per frame, shared with the catch-up |
+| F3 | MED | `partialize` drops real accumulators (`collaborativeStrokeAcc`, `museBurstTimer`) | **FIXED `df59430` (2026-09-06)** |
 | S3 | LOW | Single-player self-cheat (`__artdle` prod console, editable save, clock) | Accepted |
-| F4 | LOW | `fuseItem` spends before last validation (unreachable, fragile) | Open |
+| F4 | LOW | `fuseItem` spends before last validation (unreachable, fragile) | **FIXED `df59430` (2026-09-06)** |
 
 **Genuinely solid — don't "fix":** the capability-tag effect system, the
 `CanvasMultiplierInputs` `Pick<>` guard, `pureMutations` copy-on-write, the throttled IDB

@@ -14,20 +14,20 @@ content targets the live game directly, no v2 dependency. Starting prompt for a 
 > Quality axis. Read docs/specs/2026-04-25-canvas-design.md §7 for the source design. Use brainstorming →
 > writing-plans → subagent-driven-development.
 
-**Engine backlog still open (2026-06-02 audits).** Read `docs/CODE_AUDIT-2026-06-02-companion.md` first — but note
-its status table is now stale: **S2, F3 and F4 were closed on 2026-09-06**, as was the enforcement item. What
-remains, in order:
-1. **F1 — offline pays less than online.** The multi-painter scheduler is **not step-size invariant** and
-   `MAX_SALES_PER_TICK` clips throughput per replay step, so a long absence under-counts. Fix = absolute-time
-   scheduler. The **uncapped** elapsed window is a deliberate spec decision (recorded in CLAUDE.md) — don't
-   "fix" it by adding a cap without asking.
-2. **§1 — the `*Design.json` ⇄ hand-coded TS dual source of truth.** Highest bug-prevention ROI: **generate**
-   `skillTreeNodes.ts` / `skillClusters.ts` from the JSON at build time instead of hand-transcribing and
-   detecting drift with agreement tests. Still the single largest source of shipped bugs on record.
-3. **F2 — the live tick commits 5×`set()` per frame** through hand-maintained cherry-pick allowlists (~14 fields
-   in `canvasSlice.canvasTick`); adopt the catch-up path's single-draft-then-commit pattern.
-4. **S1's durable limiter** — the shipped `report-bug` rate limit is per-instance in-memory; the durable form is a
-   shared KV keyed by IP. `api/report-bug.ts` also still has **no direct test** (only `BugReportModal` is tested).
+**The 2026-06-02 engine backlog is closed (2026-12-05 wave, below).** Every finding in
+`docs/CODE_AUDIT-2026-06-02-companion.md` is closed except prior §5 (global mutable RNG) and S3 (accepted); its
+status tables are current. Small engine follow-ups the wave deliberately left open:
+- **A separate RNG stream for crafts.** Taylorism auto-craft shares the global RNG stream with the canvas. Inside a
+  big catch-up step, the draw order therefore differs from live play. Offline crit, combo and craft outcomes are
+  statistically equivalent to live play but not draw-identical. A dedicated craft stream (audit §5) would make the
+  whole tick step-invariant; seed-based workshop tests would need re-baselining. The seed is not persisted, so
+  saves are unaffected.
+- **Muse Burst-driven tree growth offline.** `canGrowSapling` sees the buff only at a step boundary. In a 60 s
+  catch-up step (absences of about a day or more), a buff armed in the first 18 s of the step never unlocks a tier
+  within that step; the unlock lands at a later step. Cheap fix: after `museBurstTickPure`, re-run the auto-grow
+  check whenever the buff covered any part of the window. This is the one residual gap against the user's "Muse
+  Burst offline exactly as online" decision. The trigger and the ×7 credit themselves are exact.
+- **The durable `report-bug` limiter was not pursued (user decision).** The handler now has a direct test.
 
 **47 MB of unreferenced art still ships on every deploy.** `public/` is copied verbatim into `dist/`, but the app
 references only six files from it (`artdle_logo.webp`, four Currency PNGs, `assets/music/ambient.mp3`) plus the
@@ -77,6 +77,74 @@ other 30 are repo weight only (Vite bundles only what is imported), so they cost
   stray `.mp4`. Nothing in `src/` references them (grep over every file type, CSS `url()` included), so a fresh
   clone builds. Commit them when they get wired.
 - **Stale untracked plan files** in `docs/superpowers/plans/` (2026-05-17/23/25) — commit or delete.
+
+---
+
+## Engine backlog — one shared tick, exact scheduler, Muse Burst offline, constellation graph (2026-12-05)
+
+> **Branch `engine-backlog`, commits `6fb5b51`…`14c0fa2`.** Plan: `docs/superpowers/plans/2026-12-05-engine-backlog.md`.
+> The full suite is green at **1365 tests / 150 files**, and `npx tsc -b` and `npm run lint` are clean.
+> `SAVE_VERSION` is unchanged at **30**, and no persisted field changed meaning. The work was executed
+> subagent-driven: a review after every task, then an opus whole-branch review and one fix wave.
+
+**User decisions taken for this wave (binding):**
+- The constellation graph comes from the TS table, and the JSON supplies positions only.
+- S1 gets a test only; there is no durable limiter.
+- Muse Burst must work offline exactly as online.
+- The catch-up stays uncapped (standing decision).
+
+**One tick for live play and catch-up (`9a249a6`, F2).** `src/core/tickAllPure.ts` runs tree → canvas → museBurst →
+skillTree → workshop → school against one draft.
+- The live `tickAll` commits that draft in **one** `set()` per frame. Before, there were five `set()` calls, each
+  with a hand-maintained field allowlist that silently dropped any field it forgot.
+- The catch-up replays the same function.
+- Slice tick actions (`canvasTick` for click-to-paint, and the others for tests) commit the whole draft.
+- Achievements are evaluated once, after the commit.
+- A deep-freeze test enforces the copy-on-write contract the shallow live draft relies on.
+
+**Exact, lossless canvas scheduler (`dee787d`, `fd6e495`, `14c0fa2`, F1).**
+- **Integer clock.** The multi-painter scheduler runs on an **integer-microsecond** clock, with one converter
+  (`floor(s·1e6 + 1e-3)`). The stroke schedule therefore depends only on total simulated time: 0.1 s, 1 s, 10 s and
+  60 s steps give identical results, and tests pin this.
+- **No sales clip.** `MAX_SALES_PER_TICK` is gone. It used to throw away the rest of a step: 2000 vs 2473 sales in a
+  120 s probe.
+- **Work valve.** `MAX_WORK_PER_CALL` (5M strokes plus crit bonus chunks) bounds work **per call**, for
+  pathological saves only. It is not an elapsed cap.
+- **Two latent bugs found and fixed on the way:**
+  - A crit-streak reset caused by a plain stroke was dropped whenever a call had no sale and no crit, so live
+    `maxCritStreak` was inflated.
+  - Click-to-paint drifted the player's stroke phase by 1 µs per click.
+- **Not draw-identical with auto-craft.** RNG-driven outcomes are only statistically equivalent once Taylorism
+  auto-craft runs, because of the shared RNG stream. See "What's next".
+
+**Muse Burst works offline (`8e01cbf`).** Its trigger lived in the `canvasTick` slice action, so the catch-up
+never armed it. `src/core/museBurstPure.ts` now owns the buff:
+- The tree accrues at the unboosted rate.
+- The canvas reports the offset of every 100th sale.
+- `museBurstTickPure` credits the ×7 boost over exactly the union of buff windows inside each tick, and carries the
+  remaining time.
+
+Live frames and 60 s catch-up steps therefore credit the same total, and a test pins it. The old catch-up also
+credited a full ×7 step for a partly-elapsed persisted timer; that is now exact.
+
+**Constellation graph from the runtime table (`8e4c1ce`, §1).** Nodes, clusters and parent edges come from
+`SKILL_NODES`, the data the game buys against. `skillTreeDesign.json` contributes star positions only, and
+designer-only nodes are ignored until wired. The user's workflow is unchanged: draw, save, agent wires. When wiring,
+still mirror parents and cluster into the JSON. Positions and edges were verified identical before and after; only
+the paint order now follows `SKILL_NODES`. A new guard fails if a runtime node has no authored position.
+
+**`api/report-bug.ts` has a direct test (`d43aeec`, S1).**
+- **Coverage:** method and origin guards, the missing-token case, validation and size caps, the GitHub call shape,
+  the `GITHUB_REPO` override, the upstream failure, and the per-IP, malformed-probe and global rate limits.
+- **Isolation:** fetch is stubbed (no network), and each test gets a fresh module.
+- **Typecheck:** the test is typechecked under `tsconfig.api.json`.
+
+**Lessons / gotchas.**
+- **The session can resume in "don't ask" mode.** Bash and Edit are then denied to the controller *and* to the
+  subagents. The user has to switch back to auto mode.
+- **A shared global RNG makes step invariance a whole-tick property.** Making the canvas exact was not enough to
+  make the tick exact; the review caught the over-claim.
+- **Removing a cap can unbound a nested loop.** The old per-tick sales cap was the crit bonus loop's only bound.
 
 ---
 
