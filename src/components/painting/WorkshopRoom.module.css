@@ -318,7 +318,7 @@
 
 /* Upgrade available — pulsing gold glow (inset ring survives ancestor clipping) */
 @keyframes upgradePulse {
-  from { box-shadow: inset 0 0 0 1px var(--gold), 0 0 4px rgba(230, 182, 103, 0.25); }
+  from { box-shadow: inset 0 0 0 1px var(--gold), 0 0 4px color-mix(in srgb, var(--gold) 25%, transparent); }
   to   { box-shadow: inset 0 0 0 1px var(--gold), var(--gold-glow); }
 }
 

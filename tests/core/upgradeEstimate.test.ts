@@ -113,6 +113,39 @@ describe("expectedGoldPerSecond", () => {
   });
 });
 
+describe("per-painter combo chance cap", () => {
+  const comboWorker = (comboChance: number): Worker => ({
+    ...worker("w"),
+    stats: { ...createBaseStats(), comboChance },
+  });
+
+  it("treats a painter with comboChance >= 1 as advancing with probability 1", () => {
+    const a = expectedGoldPerSecond(base({ roster: [comboWorker(20)] }));
+    const b = expectedGoldPerSecond(base({ roster: [comboWorker(100)] }));
+    expect(b.div(a).toNumber()).toBeCloseTo(1, 12);
+  });
+
+  it("verdict: a speed brush is a gain when an over-1 combo painter is clamped", () => {
+    const roster = [1, 2, 3].map((i) => ({
+      ...worker(`w${i}`),
+      stats: { ...createBaseStats(), speed: 3, comboChance: 1.5 },
+    }));
+    const equipped = brush("e", "+sell_price%", 1);
+    const cand = item("c", "brush", [
+      { kind: "+speed%", magnitude: 60 },
+      { kind: "+sell_price%", magnitude: 1 },
+    ]);
+    const s = base({
+      roster,
+      purchasedNodes: { afterburner: 4 },
+      comboLevel: 15,
+      speedLevel: 27,
+      equipped: { brush: equipped },
+    });
+    expect(getUpgradeVerdict(cand, s).kind).toBe("gain");
+  });
+});
+
 describe("getUpgradeVerdict", () => {
   it("is none for a locked slot", () => {
     expect(

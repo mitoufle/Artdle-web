@@ -1,4 +1,5 @@
 import { useMemo, useRef, useEffect, useCallback, type JSX } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useGameStore } from "@/store";
 import { craftCost, xpToNext } from "@/core/balance";
 import {
@@ -234,7 +235,7 @@ export function WorkshopRoom(): JSX.Element {
   const canvasTier = useGameStore((s) => s.canvasTier);
   const completedResearches = useGameStore((s) => s.completedResearches);
   const completedAchievements = useGameStore((s) => s.completedAchievements);
-  const roster = useGameStore((s) => s.roster);
+  const rosterStats = useGameStore(useShallow((s) => s.roster.map((w) => w.stats)));
   const protectedTiers = useGameStore((s) => s.protectedTiers);
   const autoCraftEnabled = useGameStore((s) => s.autoCraftEnabled);
   const craft = useGameStore((s) => s.craft);
@@ -304,6 +305,8 @@ export function WorkshopRoom(): JSX.Element {
     }
     return map;
   }, [inventory, fusionTargetMap, gold, workshopLevel, purchasedNodes]);
+
+  const roster = useMemo(() => rosterStats.map((stats) => ({ stats })), [rosterStats]);
 
   const upgradeVerdicts = useMemo(() => {
     const inputs: GoldRateInputs = {

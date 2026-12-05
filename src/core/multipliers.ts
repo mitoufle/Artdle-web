@@ -5,6 +5,7 @@
  */
 
 import type { GameStore } from "@/store";
+import type { Worker } from "@/store/officeSlice";
 import { getEquippedContribution } from "@/store/workshopSlice";
 import type { Item } from "@/store/workshopSlice";
 import { getNodeLevel, countCapability, hasCapability } from "@/store/skillTreeSlice";
@@ -313,7 +314,9 @@ export const getWorkerXpPoolMultiplier = (state: Pick<GameStore, "purchasedNodes
  * CanvasMultiplierInputs so the other canvas multipliers stay worker-free
  * (the A2 structural guarantee). Tunable: multiplicative per spec §2.2.
  */
-export const getWorkerGoldFactor = (state: Pick<GameStore, "roster" | "purchasedNodes">): number => {
+export const getWorkerGoldFactor = (
+  state: Pick<GameStore, "purchasedNodes"> & { readonly roster: ReadonlyArray<Pick<Worker, "stats">> },
+): number => {
   const bonuses = getWorkerBaseStatBonuses(state);
   let factor = 1;
   for (const w of state.roster) factor *= 1 + applyBaseStatBonuses(w.stats, bonuses).goldPct;

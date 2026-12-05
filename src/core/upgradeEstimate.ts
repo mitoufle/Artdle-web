@@ -8,6 +8,9 @@
  * where the combo factor is the mean of the stationary distribution of the
  * "advance or reset" combo chain.
  *
+ * Each painter's effective combo chance is capped at 1 before mixing (the engine
+ * rolls `rng() < chance` per completing painter, so >= 1 always advances).
+ *
  * Two known approximations: the engine never rolls a crit on a canvas's last
  * chunk (ignored here), and the painter completing each sale (whose combo base
  * chance applies) is approximated by that painter's share of chunk throughput.
@@ -38,9 +41,11 @@ import {
 } from "@/core/multipliers";
 import { applyBaseStatBonuses } from "@/core/workerModel";
 import { getUnlockedSlotKinds, type Item } from "@/store/workshopSlice";
-import type { GameStore } from "@/store";
+import type { Worker } from "@/store/officeSlice";
 
-export type GoldRateInputs = CanvasMultiplierInputs & Pick<GameStore, "roster">;
+export type GoldRateInputs = CanvasMultiplierInputs & {
+  readonly roster: ReadonlyArray<Pick<Worker, "stats">>;
+};
 
 /** Relative gain below which an item is not considered an upgrade (float noise). */
 export const UPGRADE_EPSILON = 1e-9;
@@ -97,7 +102,9 @@ export const expectedGoldPerSecond = (state: GoldRateInputs): Big => {
   const decay = Math.max(0, COMBO_DECAY_PER_LINK - getComboDecayReduction(state));
   const comboFactor = expectedComboFactor((k) =>
     painters.reduce(
-      (sum, p) => sum + (p.chunksPerSecond / total) * comboEffectiveChance(p.comboBase, k, decay),
+      (sum, p) =>
+        sum +
+        (p.chunksPerSecond / total) * Math.min(1, comboEffectiveChance(p.comboBase, k, decay)),
       0,
     ),
   );

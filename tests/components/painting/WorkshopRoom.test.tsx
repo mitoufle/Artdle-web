@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import { WorkshopRoom } from "@/components/painting/WorkshopRoom";
 import { useGameStore } from "@/store";
 import { big } from "@/core/bigNumber";
+import { createBaseStats } from "@/core/workerModel";
 import { setSeed } from "@/core/rng";
 import type { Item } from "@/store/workshopSlice";
 
@@ -183,6 +184,24 @@ describe("<WorkshopRoom />", () => {
       useGameStore.setState({ inventory: [hat], purchasedNodes: {} });
       render(<WorkshopRoom />);
       expect(screen.getByTestId("inventory-equip-hat-1")).not.toHaveAttribute("data-upgrade");
+    });
+
+    it("keeps the verdict when roster entries change but their stats refs do not", () => {
+      const w = {
+        id: "w1", classId: "base", level: 1, xp: big(0), stats: createBaseStats(),
+        mastery: 0, strokesThisRun: 0, name: "w1", avatar: 1,
+      };
+      useGameStore.setState({
+        roster: [w],
+        equipped: { brush: brushWith("eq", 20) },
+        inventory: [brushWith("better", 30)],
+      });
+      render(<WorkshopRoom />);
+      expect(screen.getByTestId("inventory-equip-better")).toHaveAttribute("data-upgrade", "true");
+      act(() => {
+        useGameStore.setState({ roster: [{ ...w, strokesThisRun: w.strokesThisRun + 1 }] });
+      });
+      expect(screen.getByTestId("inventory-equip-better")).toHaveAttribute("data-upgrade", "true");
     });
 
     it("the swapped-out item does not glow after equipping the upgrade", () => {
