@@ -316,6 +316,23 @@
   will-change: transform;
 }
 
+/* Upgrade available — pulsing gold glow (inset ring survives ancestor clipping) */
+@keyframes upgradePulse {
+  from { box-shadow: inset 0 0 0 1px var(--gold), 0 0 4px rgba(230, 182, 103, 0.25); }
+  to   { box-shadow: inset 0 0 0 1px var(--gold), var(--gold-glow); }
+}
+
+.itemRowUpgrade {
+  box-shadow: inset 0 0 0 1px var(--gold), var(--gold-glow);
+  animation: upgradePulse 1.6s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .itemRowUpgrade {
+    animation: none;
+  }
+}
+
 .empty {
   font-size: var(--text-sm);
   color: var(--ink-3);

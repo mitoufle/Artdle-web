@@ -8,6 +8,7 @@ import {
   getFuseCost,
 } from "@/store/workshopSlice";
 import type { Item } from "@/store/workshopSlice";
+import { getUpgradeVerdict, type GoldRateInputs, type UpgradeVerdict } from "@/core/upgradeEstimate";
 import type { AffixKind, SlotKind } from "@/config/workshopAffixes";
 import {
   ALL_SLOT_KINDS,
@@ -147,6 +148,7 @@ function itemHoverBody(
   workshopLevel: number,
   isFusion: boolean,
   purchasedNodes: Record<string, number | undefined>,
+  upgrade?: UpgradeVerdict,
 ): JSX.Element {
   const fuseCost = isFusion ? getFuseCost(item, workshopLevel, { purchasedNodes }) : null;
   return (
@@ -157,6 +159,15 @@ function itemHoverBody(
       {item.fuseCount > 0 && <div>Fused {item.fuseCount}×</div>}
       {isFusion && fuseCost && <div>───</div>}
       {isFusion && fuseCost && <div>Fuse cost: {formatBig(fuseCost)} g</div>}
+      {upgrade?.kind === "gain" && <div>───</div>}
+      {upgrade?.kind === "gain" && (
+        <div>
+          Upgrade:{" "}
+          {upgrade.gainPct < 0.1 ? "<0.1%" : `+${upgrade.gainPct.toFixed(1)}%`} gold/s over equipped
+        </div>
+      )}
+      {upgrade?.kind === "emptySlot" && <div>───</div>}
+      {upgrade?.kind === "emptySlot" && <div>Fills an empty slot.</div>}
     </>
   );
 }
@@ -212,6 +223,14 @@ export function WorkshopRoom(): JSX.Element {
   const workshopLevel = useGameStore((s) => s.workshopLevel);
   const workshopXp = useGameStore((s) => s.workshopXp);
   const purchasedNodes = useGameStore((s) => s.purchasedNodes);
+  const sellPriceLevel = useGameStore((s) => s.sellPriceLevel);
+  const speedLevel = useGameStore((s) => s.speedLevel);
+  const critLevel = useGameStore((s) => s.critLevel);
+  const comboLevel = useGameStore((s) => s.comboLevel);
+  const canvasTier = useGameStore((s) => s.canvasTier);
+  const completedResearches = useGameStore((s) => s.completedResearches);
+  const completedAchievements = useGameStore((s) => s.completedAchievements);
+  const roster = useGameStore((s) => s.roster);
   const protectedTiers = useGameStore((s) => s.protectedTiers);
   const autoCraftEnabled = useGameStore((s) => s.autoCraftEnabled);
   const craft = useGameStore((s) => s.craft);
@@ -281,6 +300,19 @@ export function WorkshopRoom(): JSX.Element {
     }
     return map;
   }, [inventory, fusionTargetMap, gold, workshopLevel, purchasedNodes]);
+
+  const upgradeVerdicts = useMemo(() => {
+    const inputs: GoldRateInputs = {
+      equipped, purchasedNodes, sellPriceLevel, speedLevel, critLevel, comboLevel,
+      canvasTier, completedResearches, completedAchievements, roster,
+    };
+    const map = new Map<string, UpgradeVerdict>();
+    for (const item of inventory) map.set(item.id, getUpgradeVerdict(item, inputs));
+    return map;
+  }, [
+    inventory, equipped, purchasedNodes, sellPriceLevel, speedLevel, critLevel, comboLevel,
+    canvasTier, completedResearches, completedAchievements, roster,
+  ]);
 
   return (
     <section className={styles.room} aria-label="Workshop room">
@@ -508,7 +540,10 @@ export function WorkshopRoom(): JSX.Element {
           <div className={styles.empty}>Empty — click Craft to roll an item.</div>
         ) : (
           <div className={styles.inventoryList}>
-            {inventory.map((item) => (
+            {inventory.map((item) => {
+              const verdict = upgradeVerdicts.get(item.id) ?? { kind: "none" as const };
+              const isUpgrade = verdict.kind !== "none";
+              return (
               <div
                 key={item.id}
                 className={styles.itemCell}
@@ -516,13 +551,14 @@ export function WorkshopRoom(): JSX.Element {
               >
                 <Hoverable
                   title={`${TIER_LABEL[item.tier]} ${item.slot}`}
-                  body={() => itemHoverBody(item, workshopLevel, false, purchasedNodes)}
+                  body={() => itemHoverBody(item, workshopLevel, false, purchasedNodes, verdict)}
                   footer="Left-click to equip · right-click to discard."
                 >
                   <button
                     type="button"
-                    className={styles.itemRow}
+                    className={`${styles.itemRow}${isUpgrade ? ` ${styles.itemRowUpgrade}` : ""}`}
                     data-tier={item.tier}
+                    data-upgrade={isUpgrade ? "true" : undefined}
                     onClick={() => equipItem(item.id)}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -556,7 +592,8 @@ export function WorkshopRoom(): JSX.Element {
                   </button>
                 </Hoverable>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

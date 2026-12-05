@@ -3,6 +3,9 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { WorkshopRoom } from "@/components/painting/WorkshopRoom";
 import { useGameStore } from "@/store";
 import { big } from "@/core/bigNumber";
+import { SELL_PRICE_PER_LEVEL } from "@/core/balance";
+import { getUpgradeVerdict } from "@/core/upgradeEstimate";
+import type { Item } from "@/store/workshopSlice";
 
 describe("WorkshopRoom hover wiring", () => {
   beforeEach(() => {
@@ -10,6 +13,8 @@ describe("WorkshopRoom hover wiring", () => {
       workshopLevel: 1, workshopXp: 0,
       gold: big(0), inventory: [], equipped: {},
       purchasedNodes: {},
+      sellPriceLevel: 0, speedLevel: 0, critLevel: 0, comboLevel: 0,
+      canvasTier: 1, roster: [], completedResearches: {}, completedAchievements: {},
       hoverTitle: "", hoverBody: "", hoverFooter: "",
     });
   });
@@ -133,5 +138,50 @@ describe("WorkshopRoom hover wiring", () => {
     fireEvent.mouseEnter(slotLi.firstElementChild!);
     expect(useGameStore.getState().hoverTitle).toBe("brush (empty)");
     expect(String(useGameStore.getState().hoverBody)).toBe("Equip an item from your inventory.");
+  });
+
+  describe("upgrade hover line", () => {
+    const brushWith = (id: string, sell: number): Item => ({
+      id, slot: "brush", tier: "magic",
+      affixes: [{ kind: "+sell_price%", magnitude: sell }], fuseCount: 0,
+    });
+    const hoverText = (id: string): string => {
+      fireEvent.mouseEnter(screen.getByTestId(`inventory-equip-${id}`));
+      const { container } = render(<>{useGameStore.getState().hoverBody}</>);
+      return container.textContent ?? "";
+    };
+
+    it("shows the gain percentage over the equipped item", () => {
+      useGameStore.setState({ equipped: { brush: brushWith("eq", 20) }, inventory: [brushWith("c", 30)] });
+      render(<WorkshopRoom />);
+      expect(hoverText("c")).toContain("Upgrade: +8.3% gold/s over equipped");
+    });
+
+    it("says it fills an empty slot", () => {
+      useGameStore.setState({ inventory: [brushWith("c", 30)] });
+      render(<WorkshopRoom />);
+      expect(hoverText("c")).toContain("Fills an empty slot.");
+    });
+
+    it("shows '<0.1%' for a tiny gain", () => {
+      // High base multiplier makes a +1% -> +2% sell-price swap negligible.
+      const level = Math.round(10 / SELL_PRICE_PER_LEVEL) * 1000;
+      const eq = brushWith("eq", 1);
+      const cand = brushWith("c", 2);
+      useGameStore.setState({ sellPriceLevel: level, equipped: { brush: eq }, inventory: [cand] });
+      const verdict = getUpgradeVerdict(cand, useGameStore.getState());
+      expect(verdict.kind).toBe("gain");
+      if (verdict.kind === "gain") expect(verdict.gainPct).toBeLessThan(0.1);
+      render(<WorkshopRoom />);
+      expect(hoverText("c")).toContain("Upgrade: <0.1% gold/s over equipped");
+    });
+
+    it("adds no upgrade line for a non-upgrade item", () => {
+      useGameStore.setState({ equipped: { brush: brushWith("eq", 20) }, inventory: [brushWith("c", 10)] });
+      render(<WorkshopRoom />);
+      const text = hoverText("c");
+      expect(text).not.toContain("Upgrade:");
+      expect(text).not.toContain("Fills an empty slot.");
+    });
   });
 });

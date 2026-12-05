@@ -33,6 +33,14 @@ beforeEach(() => {
     workshopLevel: 1,
     workshopXp: 0,
     purchasedNodes: {},
+    sellPriceLevel: 0,
+    speedLevel: 0,
+    critLevel: 0,
+    comboLevel: 0,
+    canvasTier: 1,
+    roster: [],
+    completedResearches: {},
+    completedAchievements: {},
   });
   setSeed(42);
 });
@@ -135,5 +143,53 @@ describe("<WorkshopRoom />", () => {
     render(<WorkshopRoom />);
     const btn = screen.getByTestId(`inventory-equip-${critChunksBrush.id}`);
     expect(btn.textContent).toContain("⚡3%");
+  });
+
+  describe("upgrade indicator", () => {
+    const brushWith = (id: string, sell: number): Item => ({
+      id, slot: "brush", tier: "magic",
+      affixes: [{ kind: "+sell_price%", magnitude: sell }],
+      fuseCount: 0,
+    });
+
+    it("marks an inventory item for an empty unlocked slot as an upgrade", () => {
+      const b = brushWith("up-empty", 10);
+      useGameStore.setState({ inventory: [b] });
+      render(<WorkshopRoom />);
+      expect(screen.getByTestId("inventory-equip-up-empty")).toHaveAttribute("data-upgrade", "true");
+    });
+
+    it("marks a strictly better item as an upgrade", () => {
+      useGameStore.setState({ equipped: { brush: brushWith("eq", 20) }, inventory: [brushWith("better", 30)] });
+      render(<WorkshopRoom />);
+      expect(screen.getByTestId("inventory-equip-better")).toHaveAttribute("data-upgrade", "true");
+    });
+
+    it("does not mark a worse or identical item", () => {
+      useGameStore.setState({
+        equipped: { brush: brushWith("eq", 20) },
+        inventory: [brushWith("worse", 10), brushWith("same", 20)],
+      });
+      render(<WorkshopRoom />);
+      expect(screen.getByTestId("inventory-equip-worse")).not.toHaveAttribute("data-upgrade");
+      expect(screen.getByTestId("inventory-equip-same")).not.toHaveAttribute("data-upgrade");
+    });
+
+    it("does not mark an item for a locked slot", () => {
+      const hat: Item = {
+        id: "hat-1", slot: "hat", tier: "magic",
+        affixes: [{ kind: "+sell_price%", magnitude: 10 }], fuseCount: 0,
+      };
+      useGameStore.setState({ inventory: [hat], purchasedNodes: {} });
+      render(<WorkshopRoom />);
+      expect(screen.getByTestId("inventory-equip-hat-1")).not.toHaveAttribute("data-upgrade");
+    });
+
+    it("the swapped-out item does not glow after equipping the upgrade", () => {
+      useGameStore.setState({ equipped: { brush: brushWith("old", 20) }, inventory: [brushWith("new", 30)] });
+      render(<WorkshopRoom />);
+      fireEvent.click(screen.getByTestId("inventory-equip-new"));
+      expect(screen.getByTestId("inventory-equip-old")).not.toHaveAttribute("data-upgrade");
+    });
   });
 });
