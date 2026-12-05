@@ -2,9 +2,9 @@
 
 ## What's next
 
-**The 2026-09-06 remediation wave is live (deployed 2026-12-05).** Live bundle **`index-DHwhmOdp.js`** (626 kB):
-`Export design as JSON` is absent from it (designers gone from production), and art is served as `image/webp`.
-Note: the Vercel CLI login had expired after three months idle — `npx vercel login` (device flow) fixed it.
+**The engine-backlog wave is live (deployed 2026-12-05).** Live bundle **`index-DMnBmsg8.js`** (626 kB), the same
+hash as the gated local build; `Export design as JSON` is still absent (designers stay out of production). The
+2026-09-06 remediation wave shipped earlier the same day (`index-DHwhmOdp.js`).
 
 **Next content wave — v1.2: Subjects + Quality axis.** Per `docs/PORT_PLAN.md` §2.1 and
 `docs/specs/2026-04-25-canvas-design.md` §7: **Subjects** (5 starter + 15 derived) with per-subject **10-tier
@@ -80,9 +80,9 @@ other 30 are repo weight only (Vite bundles only what is imported), so they cost
 
 ---
 
-## Engine backlog — one shared tick, exact scheduler, Muse Burst offline, constellation graph (2026-12-05)
+## Engine backlog — one shared tick, exact scheduler, Muse Burst offline, constellation graph (2026-12-05) — SHIPPED
 
-> **Branch `engine-backlog`, commits `6fb5b51`…`14c0fa2`.** Plan: `docs/superpowers/plans/2026-12-05-engine-backlog.md`.
+> **On `master` (fast-forward), commits `6fb5b51`…`793e0cd`. Deployed 2026-12-05 — live bundle `index-DMnBmsg8.js`, byte-identical name to the gated local build.** Plan: `docs/superpowers/plans/2026-12-05-engine-backlog.md`.
 > The full suite is green at **1365 tests / 150 files**, and `npx tsc -b` and `npm run lint` are clean.
 > `SAVE_VERSION` is unchanged at **30**, and no persisted field changed meaning. The work was executed
 > subagent-driven: a review after every task, then an opus whole-branch review and one fix wave.
