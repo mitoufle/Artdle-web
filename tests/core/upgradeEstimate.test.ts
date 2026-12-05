@@ -6,7 +6,9 @@ import { big } from "@/core/bigNumber";
 import type { Item } from "@/store/workshopSlice";
 import type { Worker } from "@/store/officeSlice";
 import {
-  expectedComboFactor, expectedGoldPerSecond, getUpgradeVerdict,
+  expectedComboFactor,
+  expectedGoldPerSecond,
+  getUpgradeVerdict,
   type GoldRateInputs,
 } from "@/core/upgradeEstimate";
 
@@ -37,14 +39,25 @@ const base = (overrides: Partial<GoldRateInputs> = {}): GoldRateInputs => {
 };
 
 const item = (id: string, slot: Item["slot"], affixes: Item["affixes"]): Item => ({
-  id, slot, tier: "magic", affixes, fuseCount: 0,
+  id,
+  slot,
+  tier: "magic",
+  affixes,
+  fuseCount: 0,
 });
 const brush = (id: string, kind: Item["affixes"][number]["kind"], magnitude: number): Item =>
   item(id, "brush", [{ kind, magnitude }]);
 
 const worker = (id: string): Worker => ({
-  id, classId: "base", level: 1, xp: big(0), stats: createBaseStats(),
-  mastery: 0, strokesThisRun: 0, name: id, avatar: 1,
+  id,
+  classId: "base",
+  level: 1,
+  xp: big(0),
+  stats: createBaseStats(),
+  mastery: 0,
+  strokesThisRun: 0,
+  name: id,
+  avatar: 1,
 });
 const roster3 = [worker("a"), worker("b"), worker("c")];
 
@@ -102,11 +115,14 @@ describe("expectedGoldPerSecond", () => {
 
 describe("getUpgradeVerdict", () => {
   it("is none for a locked slot", () => {
-    expect(getUpgradeVerdict(item("h", "hat", [{ kind: "+sell_price%", magnitude: 10 }]), base()))
-      .toEqual({ kind: "none" });
+    expect(
+      getUpgradeVerdict(item("h", "hat", [{ kind: "+sell_price%", magnitude: 10 }]), base()),
+    ).toEqual({ kind: "none" });
   });
   it("is emptySlot when nothing is equipped in the slot", () => {
-    expect(getUpgradeVerdict(brush("n", "+sell_price%", 10), base())).toEqual({ kind: "emptySlot" });
+    expect(getUpgradeVerdict(brush("n", "+sell_price%", 10), base())).toEqual({
+      kind: "emptySlot",
+    });
   });
   it("reports the percentage gain over the equipped item", () => {
     const s = withBrush(brush("e", "+sell_price%", 20));
@@ -125,10 +141,14 @@ describe("getUpgradeVerdict", () => {
   it("applies the Socks boots multiplier when judging boots", () => {
     const equipped = item("be", "boots", [{ kind: "+sell_price%", magnitude: 1 }]);
     const cand = item("bn", "boots", [
-      { kind: "+crit_chunks", magnitude: 70 }, { kind: "+sell_price%", magnitude: 1 },
+      { kind: "+crit_chunks", magnitude: 70 },
+      { kind: "+sell_price%", magnitude: 1 },
     ]);
     const noSocks = base({ purchasedNodes: { painters_boots: 1 }, equipped: { boots: equipped } });
-    const socks = base({ purchasedNodes: { painters_boots: 1, socks: 1 }, equipped: { boots: equipped } });
+    const socks = base({
+      purchasedNodes: { painters_boots: 1, socks: 1 },
+      equipped: { boots: equipped },
+    });
     expect(getUpgradeVerdict(cand, noSocks)).toEqual({ kind: "none" });
     expect(getUpgradeVerdict(cand, socks).kind).toBe("gain");
   });

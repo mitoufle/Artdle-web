@@ -8,7 +8,11 @@ import {
   getFuseCost,
 } from "@/store/workshopSlice";
 import type { Item } from "@/store/workshopSlice";
-import { getUpgradeVerdict, type GoldRateInputs, type UpgradeVerdict } from "@/core/upgradeEstimate";
+import {
+  getUpgradeVerdict,
+  type GoldRateInputs,
+  type UpgradeVerdict,
+} from "@/core/upgradeEstimate";
 import type { AffixKind, SlotKind } from "@/config/workshopAffixes";
 import {
   ALL_SLOT_KINDS,
@@ -162,8 +166,8 @@ function itemHoverBody(
       {upgrade?.kind === "gain" && <div>───</div>}
       {upgrade?.kind === "gain" && (
         <div>
-          Upgrade:{" "}
-          {upgrade.gainPct < 0.1 ? "<0.1%" : `+${upgrade.gainPct.toFixed(1)}%`} gold/s over equipped
+          Upgrade: {upgrade.gainPct < 0.1 ? "<0.1%" : `+${upgrade.gainPct.toFixed(1)}%`} gold/s over
+          equipped
         </div>
       )}
       {upgrade?.kind === "emptySlot" && <div>───</div>}
@@ -303,15 +307,32 @@ export function WorkshopRoom(): JSX.Element {
 
   const upgradeVerdicts = useMemo(() => {
     const inputs: GoldRateInputs = {
-      equipped, purchasedNodes, sellPriceLevel, speedLevel, critLevel, comboLevel,
-      canvasTier, completedResearches, completedAchievements, roster,
+      equipped,
+      purchasedNodes,
+      sellPriceLevel,
+      speedLevel,
+      critLevel,
+      comboLevel,
+      canvasTier,
+      completedResearches,
+      completedAchievements,
+      roster,
     };
     const map = new Map<string, UpgradeVerdict>();
     for (const item of inventory) map.set(item.id, getUpgradeVerdict(item, inputs));
     return map;
   }, [
-    inventory, equipped, purchasedNodes, sellPriceLevel, speedLevel, critLevel, comboLevel,
-    canvasTier, completedResearches, completedAchievements, roster,
+    inventory,
+    equipped,
+    purchasedNodes,
+    sellPriceLevel,
+    speedLevel,
+    critLevel,
+    comboLevel,
+    canvasTier,
+    completedResearches,
+    completedAchievements,
+    roster,
   ]);
 
   return (
@@ -544,54 +565,54 @@ export function WorkshopRoom(): JSX.Element {
               const verdict = upgradeVerdicts.get(item.id) ?? { kind: "none" as const };
               const isUpgrade = verdict.kind !== "none";
               return (
-              <div
-                key={item.id}
-                className={styles.itemCell}
-                data-testid={`inventory-item-${item.id}`}
-              >
-                <Hoverable
-                  title={`${TIER_LABEL[item.tier]} ${item.slot}`}
-                  body={() => itemHoverBody(item, workshopLevel, false, purchasedNodes, verdict)}
-                  footer="Left-click to equip · right-click to discard."
+                <div
+                  key={item.id}
+                  className={styles.itemCell}
+                  data-testid={`inventory-item-${item.id}`}
                 >
-                  <button
-                    type="button"
-                    className={`${styles.itemRow}${isUpgrade ? ` ${styles.itemRowUpgrade}` : ""}`}
-                    data-tier={item.tier}
-                    data-upgrade={isUpgrade ? "true" : undefined}
-                    onClick={() => equipItem(item.id)}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      discard(item.id);
-                    }}
-                    data-testid={`inventory-equip-${item.id}`}
+                  <Hoverable
+                    title={`${TIER_LABEL[item.tier]} ${item.slot}`}
+                    body={() => itemHoverBody(item, workshopLevel, false, purchasedNodes, verdict)}
+                    footer="Left-click to equip · right-click to discard."
                   >
-                    <span className={styles.itemRowIcon}>{SLOT_PLACEHOLDER[item.slot]}</span>
-                    <div className={styles.itemRowMeta}>
-                      <span className={styles.tierBadge}>
-                        {TIER_LABEL[item.tier]}
-                        {item.fuseCount > 0 ? ` +${item.fuseCount}` : ""}
-                      </span>
-                      <span className={styles.slotName}>{item.slot}</span>
-                    </div>
-                    <div className={styles.itemRowAffixes}>
-                      {item.affixes.map((a, i) => (
-                        <span key={i} className={styles.affixChip}>
-                          <span
-                            style={{
-                              color: AFFIX_COLOR[a.kind],
-                              fontSize: `${11 * AFFIX_SYMBOL_SCALE[a.kind]}px`,
-                            }}
-                          >
-                            {AFFIX_SYMBOL[a.kind]}
-                          </span>
-                          {a.magnitude}%
+                    <button
+                      type="button"
+                      className={`${styles.itemRow}${isUpgrade ? ` ${styles.itemRowUpgrade}` : ""}`}
+                      data-tier={item.tier}
+                      data-upgrade={isUpgrade ? "true" : undefined}
+                      onClick={() => equipItem(item.id)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        discard(item.id);
+                      }}
+                      data-testid={`inventory-equip-${item.id}`}
+                    >
+                      <span className={styles.itemRowIcon}>{SLOT_PLACEHOLDER[item.slot]}</span>
+                      <div className={styles.itemRowMeta}>
+                        <span className={styles.tierBadge}>
+                          {TIER_LABEL[item.tier]}
+                          {item.fuseCount > 0 ? ` +${item.fuseCount}` : ""}
                         </span>
-                      ))}
-                    </div>
-                  </button>
-                </Hoverable>
-              </div>
+                        <span className={styles.slotName}>{item.slot}</span>
+                      </div>
+                      <div className={styles.itemRowAffixes}>
+                        {item.affixes.map((a, i) => (
+                          <span key={i} className={styles.affixChip}>
+                            <span
+                              style={{
+                                color: AFFIX_COLOR[a.kind],
+                                fontSize: `${11 * AFFIX_SYMBOL_SCALE[a.kind]}px`,
+                              }}
+                            >
+                              {AFFIX_SYMBOL[a.kind]}
+                            </span>
+                            {a.magnitude}%
+                          </span>
+                        ))}
+                      </div>
+                    </button>
+                  </Hoverable>
+                </div>
               );
             })}
           </div>

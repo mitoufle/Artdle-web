@@ -18,13 +18,22 @@
 
 import { big, type Big } from "@/core/bigNumber";
 import {
-  canvasGold, chunksPerCanvas, chunkInterval,
-  COMBO_DECAY_PER_LINK, COMBO_PER_LINK, comboEffectiveChance,
+  canvasGold,
+  chunksPerCanvas,
+  chunkInterval,
+  COMBO_DECAY_PER_LINK,
+  COMBO_PER_LINK,
+  comboEffectiveChance,
 } from "@/core/balance";
 import {
-  getCanvasGoldMultiplier, getCanvasSpeedMultiplier,
-  getCritChance, getCritChunks, getComboBaseChance, getComboDecayReduction,
-  getWorkerGoldFactor, getWorkerBaseStatBonuses,
+  getCanvasGoldMultiplier,
+  getCanvasSpeedMultiplier,
+  getCritChance,
+  getCritChunks,
+  getComboBaseChance,
+  getComboDecayReduction,
+  getWorkerGoldFactor,
+  getWorkerBaseStatBonuses,
   type CanvasMultiplierInputs,
 } from "@/core/multipliers";
 import { applyBaseStatBonuses } from "@/core/workerModel";
@@ -110,7 +119,8 @@ export const getUpgradeVerdict = (item: Item, state: GoldRateInputs): UpgradeVer
   const without = expectedGoldPerSecond(state);
   if (!without.gt(0)) return { kind: "none" };
   const withItem = expectedGoldPerSecond({
-    ...state, equipped: { ...state.equipped, [item.slot]: item },
+    ...state,
+    equipped: { ...state.equipped, [item.slot]: item },
   });
   const ratio = withItem.div(without).toNumber();
   if (!(ratio > 1 + UPGRADE_EPSILON)) return { kind: "none" };
