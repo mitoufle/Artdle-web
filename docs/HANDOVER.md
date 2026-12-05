@@ -2,8 +2,9 @@
 
 ## What's next
 
-**The inventory upgrade indicator is live (deployed 2026-12-05).** Live bundle **`index-BnQdqgD7.js`** (629 kB), the
-same hash as the gated local build (lint, `tsc -b`, 1393 tests / 151 files). The engine-backlog wave shipped
+**Hold-to-paint auto-stroke is live (deployed 2026-12-05).** Live bundle **`index-BO5y8D2Y.js`** (630 kB), the
+same hash as the gated local build (lint, `tsc -b`, 1408 tests / 152 files). The inventory upgrade indicator shipped
+earlier the same day (`index-BnQdqgD7.js`). The engine-backlog wave shipped
 earlier the same day (`index-DMnBmsg8.js`); `Export design as JSON` is still absent (designers stay out of production). The
 2026-09-06 remediation wave shipped earlier the same day (`index-DHwhmOdp.js`).
 
@@ -78,6 +79,28 @@ other 30 are repo weight only (Vite bundles only what is imported), so they cost
   stray `.mp4`. Nothing in `src/` references them (grep over every file type, CSS `url()` included), so a fresh
   clone builds. Commit them when they get wired.
 - **Stale untracked plan files** in `docs/superpowers/plans/` (2026-05-17/23/25) — commit or delete.
+
+---
+
+## Hold-to-paint auto-stroke (2026-12-05) — SHIPPED
+
+> **On `master` (fast-forward), commit `1654618`. Deployed 2026-12-05 — live bundle `index-BO5y8D2Y.js`.**
+> Small change, no spec or plan (user: "implémente"). `SAVE_VERSION` unchanged at **30**.
+
+**What it does.** Pressing the left button on the easel paints one player stroke at once (the same
+`canvasTick(chunkInterval, { playerOnly: true })` a click always did), then `AUTO_STROKES_PER_SECOND`
+(`src/core/balance.ts`, **0.2**, i.e. one stroke every 5 s) more while the button is held. A plain
+click is still exactly one stroke. The easel moved from `onClick` to `onMouseDown`/`onMouseUp`/
+`onMouseLeave` via `src/components/painting/useHoldToRepeat.ts`.
+
+**Stop paths.** Release, leaving the easel, window `blur` (alt-tab while holding never sends a
+mouseup), `visibilitychange` → hidden (the catch-up replays hidden time by itself), unmount. Right and
+middle buttons never start it. The callback is read through a ref, so a speed upgrade bought
+mid-hold applies to the next auto-stroke.
+
+**Open question for the user.** "0.2 click par seconde" was taken literally (1 stroke / 5 s, the
+same as the base passive cadence). If one stroke every 0.2 s was meant, set
+`AUTO_STROKES_PER_SECOND = 5`. Not checked in a browser; covered by 15 tests.
 
 ---
 
