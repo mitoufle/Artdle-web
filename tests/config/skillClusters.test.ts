@@ -114,7 +114,11 @@ describe("node → cluster invariants", () => {
   });
 });
 
-describe("design JSON ↔ runtime table agreement", () => {
+// The game no longer reads parents/clusters from the JSON (nodeLayout draws the
+// runtime graph). This keeps the designer showing the truth: when the agent wires
+// or corrects a node, the correction must be mirrored back into the JSON so the
+// user's next designer session starts from what the game actually has.
+describe("designer file mirrors the runtime graph (designer UX)", () => {
   it("parentIds and clusterId match between JSON and SKILL_NODES", () => {
     const byId = new Map(SKILL_NODES.map((n) => [n.id, n]));
     for (const dn of design.nodes as ReadonlyArray<{ id: string; parentIds: string[]; clusterId?: string }>) {

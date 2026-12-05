@@ -1,3 +1,7 @@
+/**
+ * Runtime skill-tree table. The constellation (`nodeLayout.ts`) draws this table's
+ * nodes and parent edges; the JSON only supplies star positions.
+ */
 /** Node identifier. String — typo protection is sacrificed for data-driven config. */
 export type SkillNodeId = string;
 
