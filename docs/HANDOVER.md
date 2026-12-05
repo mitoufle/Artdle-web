@@ -2,9 +2,9 @@
 
 ## What's next
 
-**Deploy the 2026-09-06 remediation wave.** It is committed on `master` but **NOT deployed** — run
-`npx vercel --prod`, then re-check the two things this wave changed in production: `/dev/skill-designer` must no
-longer render the designer (it should redirect to `/tree`), and the tree/canvas art must load as `.webp`.
+**The 2026-09-06 remediation wave is live (deployed 2026-12-05).** Live bundle **`index-DHwhmOdp.js`** (626 kB):
+`Export design as JSON` is absent from it (designers gone from production), and art is served as `image/webp`.
+Note: the Vercel CLI login had expired after three months idle — `npx vercel login` (device flow) fixed it.
 
 **Next content wave — v1.2: Subjects + Quality axis.** Per `docs/PORT_PLAN.md` §2.1 and
 `docs/specs/2026-04-25-canvas-design.md` §7: **Subjects** (5 starter + 15 derived) with per-subject **10-tier
@@ -80,9 +80,9 @@ other 30 are repo weight only (Vite bundles only what is imported), so they cost
 
 ---
 
-## Audit remediation — WebP art, dev-route lockdown, CI gate (2026-09-06) — COMMITTED, NOT DEPLOYED
+## Audit remediation — WebP art, dev-route lockdown, CI gate (2026-09-06) — SHIPPED
 
-> **On `master`, six commits `8642961`…`6a6d31e`. NOT deployed — run `npx vercel --prod`.** Full suite green at
+> **On `master`, six commits `8642961`…`6a6d31e`. Deployed 2026-12-05 — live bundle `index-DHwhmOdp.js`.** Full suite green at
 > **1326 tests / 146 files**; `npx tsc -b` clean; **`npm run lint` clean for the first time in months** (it was at
 > 45 errors). `SAVE_VERSION` unchanged at **30**. Main chunk **710 → 626 kB**, `dist` **103 → 60 MB**.
 > This wave came out of a fresh audit of the layer the 2026-06-02 audits skipped — UI, build, deps, assets —
