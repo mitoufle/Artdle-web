@@ -2,8 +2,9 @@
 
 ## What's next
 
-**The engine-backlog wave is live (deployed 2026-12-05).** Live bundle **`index-DMnBmsg8.js`** (626 kB), the same
-hash as the gated local build; `Export design as JSON` is still absent (designers stay out of production). The
+**The inventory upgrade indicator is live (deployed 2026-12-05).** Live bundle **`index-BnQdqgD7.js`** (629 kB), the
+same hash as the gated local build (lint, `tsc -b`, 1393 tests / 151 files). The engine-backlog wave shipped
+earlier the same day (`index-DMnBmsg8.js`); `Export design as JSON` is still absent (designers stay out of production). The
 2026-09-06 remediation wave shipped earlier the same day (`index-DHwhmOdp.js`).
 
 **Next content wave — v1.2: Subjects + Quality axis.** Per `docs/PORT_PLAN.md` §2.1 and
@@ -82,6 +83,7 @@ other 30 are repo weight only (Vite bundles only what is imported), so they cost
 
 ## Inventory upgrade indicator (2026-12-05) — SHIPPED
 
+> **On `master` (fast-forward), commits `4d6edb0`…`7ae83ba`. Deployed 2026-12-05 — live bundle `index-BnQdqgD7.js`.**
 > Spec: `docs/superpowers/specs/2026-12-05-inventory-upgrade-indicator-design.md`. Plan:
 > `docs/superpowers/plans/2026-12-05-inventory-upgrade-indicator.md`. `SAVE_VERSION` unchanged at **30**.
 
