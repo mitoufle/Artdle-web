@@ -43,6 +43,8 @@ import {
   tierUpgradeCost,
   chunkInterval,
   CANVAS_GOLD_BASE,
+  AUTO_STROKES_PER_SECOND,
+  autoStrokeIntervalMs,
 } from "@/core/balance";
 import { big } from "@/core/bigNumber";
 
@@ -528,6 +530,13 @@ describe("chunkInterval", () => {
     expect(chunkInterval(0)).toBe(BASE_CHUNK_INTERVAL);
     expect(chunkInterval(-1)).toBe(BASE_CHUNK_INTERVAL);
   });
+});
+
+describe("auto-stroke (hold left click on the canvas)", () => {
+  it("AUTO_STROKES_PER_SECOND = 0.2", () => expect(AUTO_STROKES_PER_SECOND).toBe(0.2));
+  it("0.2 strokes/s → one stroke every 5000 ms", () =>
+    expect(autoStrokeIntervalMs(0.2)).toBe(5000));
+  it("5 strokes/s → one stroke every 200 ms", () => expect(autoStrokeIntervalMs(5)).toBe(200));
 });
 
 describe("constants", () => {

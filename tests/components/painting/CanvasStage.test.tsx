@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { CanvasStage } from "@/components/painting/CanvasStage";
 import { getCanvasCellLayout, getCellRevealOrder } from "@/components/painting/canvasArt";
 import { useGameStore } from "@/store";
+import { AUTO_STROKES_PER_SECOND, autoStrokeIntervalMs } from "@/core/balance";
 
 describe("<CanvasStage />", () => {
   it("renders the workshop scene animation inside the frame", () => {
@@ -273,6 +274,54 @@ describe("<CanvasStage />", () => {
       const cellOrder = getCellRevealOrder(0, 10);
       const expectedLayout = [cellOrder[0]!, cellOrder[1]!].sort((a, b) => a - b);
       expect(critIndices.sort((a, b) => a - b)).toEqual(expectedLayout);
+    });
+  });
+
+  describe("hold left click to auto-stroke", () => {
+    const renderClickable = (onChunkClick: () => void) =>
+      render(
+        <CanvasStage
+          canvasTier={1}
+          progressPct={0}
+          timeElapsed="0"
+          timeTotal="10"
+          nextSaleGold="10"
+          onChunkClick={onChunkClick}
+        />,
+      );
+
+    it("a plain click paints exactly one stroke", () => {
+      vi.useFakeTimers();
+      try {
+        const onChunkClick = vi.fn();
+        renderClickable(onChunkClick);
+        const easel = screen.getByRole("button", { name: "Paint a stroke" });
+        fireEvent.mouseDown(easel, { button: 0 });
+        fireEvent.mouseUp(easel, { button: 0 });
+        fireEvent.click(easel, { button: 0 });
+        act(() => vi.advanceTimersByTime(60_000));
+        expect(onChunkClick).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("holding paints at AUTO_STROKES_PER_SECOND until released", () => {
+      vi.useFakeTimers();
+      try {
+        const onChunkClick = vi.fn();
+        renderClickable(onChunkClick);
+        const easel = screen.getByRole("button", { name: "Paint a stroke" });
+        const intervalMs = autoStrokeIntervalMs(AUTO_STROKES_PER_SECOND);
+        fireEvent.mouseDown(easel, { button: 0 });
+        act(() => vi.advanceTimersByTime(intervalMs * 3));
+        expect(onChunkClick).toHaveBeenCalledTimes(4);
+        fireEvent.mouseUp(easel, { button: 0 });
+        act(() => vi.advanceTimersByTime(intervalMs * 10));
+        expect(onChunkClick).toHaveBeenCalledTimes(4);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

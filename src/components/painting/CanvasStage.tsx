@@ -9,7 +9,14 @@ import {
 import styles from "./CanvasStage.module.css";
 import { Hoverable } from "@/ui/widgets/Hoverable";
 import { useGameStore } from "@/store";
-import { canvasGold, SELL_PRICE_PER_LEVEL, COMBO_PER_LINK, tierFactor } from "@/core/balance";
+import {
+  canvasGold,
+  SELL_PRICE_PER_LEVEL,
+  COMBO_PER_LINK,
+  tierFactor,
+  AUTO_STROKES_PER_SECOND,
+  autoStrokeIntervalMs,
+} from "@/core/balance";
 import { getCanvasGoldMultiplier } from "@/core/multipliers";
 import { getEquippedContribution } from "@/store/workshopSlice";
 import { getNodeLevel } from "@/store/skillTreeSlice";
@@ -17,6 +24,7 @@ import { formatBig } from "@/core/formatter";
 import paintingScreenAnim from "@/assets/images/painting_screen_anim.mp4";
 import { getSketchUrl, getCellRevealOrder, getCanvasCellLayout } from "./canvasArt";
 import { useRevealQueue } from "./useRevealQueue";
+import { useHoldToRepeat } from "./useHoldToRepeat";
 import { TierUpgradeCard } from "./TierUpgradeCard";
 import { SchoolResearchBook } from "./SchoolResearchBook";
 
@@ -119,9 +127,10 @@ interface Props {
   /** Canvas number (= lastSale.id) — keys fill elements so React re-mounts on sale,
    *  resetting CSS transition baseline to avoid the rubberband-down effect. */
   canvasNumber?: number;
-  /** Click-to-paint: invoked when the player clicks the easel area. Advances
-   *  canvas progress by one chunk. Optional — when omitted, the easel is not
-   *  interactive. */
+  /** Click-to-paint: invoked once when the player presses the left button on
+   *  the easel area, then AUTO_STROKES_PER_SECOND times per second while the
+   *  button is held. Each call advances canvas progress by one player stroke.
+   *  Optional — when omitted, the easel is not interactive. */
   onChunkClick?: () => void;
 }
 
@@ -161,6 +170,7 @@ export function CanvasStage({
   onChunkClick,
 }: Props): JSX.Element {
   const stageName = STAGE_NAMES[canvasTier] ?? `Tier ${canvasTier}`;
+  const holdToPaint = useHoldToRepeat(onChunkClick, autoStrokeIntervalMs(AUTO_STROKES_PER_SECOND));
 
   // Chunk-domain cell layout: non-square grid varies by tier (T1=2×5,
   // T7+=20×32 capped at 640 cells). chunksPerCell > 1 at T8+ where the
@@ -305,7 +315,7 @@ export function CanvasStage({
       <div className={styles.frame}>
         <div
           className={`${styles.imageContainer}${onChunkClick ? ` ${styles.imageContainerClickable}` : ""}`}
-          onClick={onChunkClick}
+          {...(onChunkClick ? holdToPaint : {})}
           role={onChunkClick ? "button" : undefined}
           aria-label={onChunkClick ? "Paint a stroke" : undefined}
         >
