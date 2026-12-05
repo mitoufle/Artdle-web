@@ -128,4 +128,15 @@ describe("designer file mirrors the runtime graph (designer UX)", () => {
       expect(dn.clusterId).toBe(rt!.clusterId);
     }
   });
+
+  it("every runtime node has an authored position in the designer file", () => {
+    // Positions come from the JSON; an unplaced runtime node would silently get a computed fallback.
+    const byId = new Map(
+      (design.nodes as ReadonlyArray<{ id: string; position?: { x: number; y: number } | null }>).map((n) => [n.id, n]),
+    );
+    for (const n of SKILL_NODES) {
+      const pos = byId.get(n.id)?.position;
+      expect(pos, `authored position for ${n.id}`).toBeTruthy();
+    }
+  });
 });

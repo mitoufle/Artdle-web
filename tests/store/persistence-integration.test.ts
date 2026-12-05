@@ -7,7 +7,6 @@ import { big, isBig } from "@/core/bigNumber";
 import { defaultLifecycleHooks } from "@/systems/lifecycle";
 import { setErrorReporter, resetErrorReporter } from "@/systems/telemetry";
 import { getInspiMultiplier } from "@/core/multipliers";
-import { skillTreeTickPure } from "@/core/skillTreeTickPure";
 
 describe("persistence integration", () => {
   beforeEach(async () => {
@@ -782,15 +781,12 @@ describe("persistence integration — accumulators survive a reload (audit F3)",
   });
 
   it("every read path tolerates an undefined accumulator (belt and braces)", () => {
-    // The four consumers all guard with `?? 0`; prove none of them throws or
-    // produces NaN if a hand-edited save ever delivers `undefined`.
+    // The real consumers (getInspiMultiplier for museBurstTimer, canvasTickPure for
+    // collaborativeStrokeAcc) guard with `?? 0`; prove the multiplier does not produce NaN if a
+    // hand-edited save ever delivers `undefined`. museBurstPure.test.ts covers the tick side.
     const s = useGameStore.getState();
     expect(
       getInspiMultiplier({ ...s, museBurstTimer: undefined as unknown as number }),
     ).toBeTypeOf("number");
-
-    const skillDraft = { ...s, purchasedNodes: {}, museBurstTimer: undefined } as never;
-    expect(() => skillTreeTickPure(skillDraft, 1)).not.toThrow();
-    expect((skillDraft as { museBurstTimer?: number }).museBurstTimer).toBeUndefined();
   });
 });

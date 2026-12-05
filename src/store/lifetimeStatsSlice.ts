@@ -13,8 +13,9 @@ import type { GameStore } from "@/store";
  *      (`lifetime.inspirationgain`).
  *
  * `trackSaleGold` is called from `canvasSlice.canvasTick` after each successful
- * sale. `trackInspirationGain` is called from `treeSlice.treeTick` and
- * `skillTreeSlice.skillTreeTick` after each inspiration credit.
+ * sale. Inspiration sources now flow through `tickAllPure`: tree accrual, the
+ * Muse Burst credit (`museBurstTickPure`) and Poke-the-Tree each track their
+ * own inspiration gain.
  */
 export interface LifetimeStatsState {
   lifetimeGold: Big;

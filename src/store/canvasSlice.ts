@@ -13,8 +13,8 @@ import { museBurstTickPure } from "@/core/museBurstPure";
 export interface CanvasState {
   /**
    * Chunk-domain progress in the current canvas.
-   *   floor(canvasProgress) = whole chunks completed (gold paid)
-   *   fractional part = sub-chunk progress (seconds budget pro-rated)
+   *   canvasProgress = whole chunks completed (integer-valued since the chunk
+   *   rework; sub-stroke timing lives in `painterClocks`)
    * Invariant: 0 ≤ canvasProgress < chunksPerCanvas(canvasTier).
    * Reset to 0 when canvas completes and when tierUp() succeeds.
    */

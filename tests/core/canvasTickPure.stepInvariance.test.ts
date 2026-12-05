@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { canvasTickPure, MAX_STROKES_PER_CALL } from "@/core/canvasTickPure";
+import { canvasTickPure, MAX_WORK_PER_CALL } from "@/core/canvasTickPure";
 import { chunkInterval } from "@/core/balance";
 import { getCanvasSpeedMultiplier } from "@/core/multipliers";
 import { setSeed } from "@/core/rng";
@@ -88,7 +88,7 @@ describe("canvasTickPure — no throughput loss at large steps", () => {
 });
 
 describe("canvasTickPure — pathological-state safety valve", () => {
-  it("clips at MAX_STROKES_PER_CALL with consistent clocks instead of hanging", () => {
+  it("clips at MAX_WORK_PER_CALL with consistent clocks instead of hanging", () => {
     // A worker at speed 1e9 has a ~5ns interval → floored to 1µs → 10M strokes in 10s.
     // Tier 12 (20480 chunks/canvas) keeps sales rare so the test stays fast.
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -99,8 +99,8 @@ describe("canvasTickPure — pathological-state safety valve", () => {
       const d = draft([broken], { canvasTier: 12, critLevel: 0, comboLevel: 0 });
       canvasTickPure(d, 10);
       const strokes = d.roster[0]!.strokesThisRun;
-      expect(strokes).toBeLessThanOrEqual(MAX_STROKES_PER_CALL);
-      expect(strokes).toBeGreaterThan(MAX_STROKES_PER_CALL - 10); // the player strokes a couple of times too
+      expect(strokes).toBeLessThanOrEqual(MAX_WORK_PER_CALL);
+      expect(strokes).toBeGreaterThan(MAX_WORK_PER_CALL - 10); // the player strokes a couple of times too
       // Clocks are consistent: nobody carries a backlog of banked strokes.
       expect(d.painterClocks.broken).toBeGreaterThanOrEqual(0);
       expect(d.painterClocks.broken).toBeLessThanOrEqual(1e-6);
@@ -109,6 +109,28 @@ describe("canvasTickPure — pathological-state safety valve", () => {
       warn.mockRestore();
     }
   }, 30_000);
+
+  it("bounds crit bonus chunks too: a huge strokesPerCrit cannot spin the call", () => {
+    // One crit stroke asks for 1e12 bonus chunks. The valve counts each chunk as a unit
+    // of work, so the call returns, warns once and leaves finite, consistent clocks.
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const w = createWorker();
+      const crit = { ...w, id: "crit", stats: { ...w.stats, speed: 1, critChance: 1, strokesPerCrit: 1e12 } };
+      setSeed(1);
+      const d = draft([crit], { canvasTier: 1, critLevel: 0, comboLevel: 0 });
+      canvasTickPure(d, 10);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const clocks = Object.values(d.painterClocks);
+      expect(clocks.length).toBeGreaterThan(0);
+      for (const c of clocks) {
+        expect(Number.isFinite(c)).toBe(true);
+        expect(c).toBeGreaterThanOrEqual(0);
+      }
+    } finally {
+      warn.mockRestore();
+    }
+  }, 20_000);
 });
 
 describe("canvasTickPure — click-to-paint keeps the player's stroke phase", () => {

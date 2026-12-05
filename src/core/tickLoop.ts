@@ -55,7 +55,8 @@ export function pauseTickLoop(): void {
 /**
  * Resume a paused tick loop. No-op if `_onTick` is null (start was never
  * called, or stopTickLoop cleared it). Resets `_last` to `now` so the first
- * post-resume frame has delta ≈ 0 — v1 ignores elapsed paused time.
+ * post-resume frame has delta ≈ 0. The loop itself only resets `_last`; the
+ * elapsed hidden time is replayed by the catch-up in `src/systems/catchup.ts`.
  */
 export function resumeTickLoop(): void {
   if (_running) return;

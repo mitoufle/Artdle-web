@@ -33,22 +33,28 @@ const COLLAB_STROKES_PER_SECOND = 10;
 
 /**
  * The scheduler runs on an INTEGER MICROSECOND clock. Integer arithmetic is
- * exact, so the order in which painters stroke — and therefore every RNG draw —
- * depends only on the total simulated time, never on how that time was split
- * into ticks. That is what lets the catch-up (10s/60s steps) reproduce live
- * play (~16ms frames) stroke for stroke. `painterClocks` stays in seconds
- * (UI-facing); each call converts in and out exactly.
+ * exact, so the ORDER in which painters stroke depends only on the total
+ * simulated time, never on how that time was split into ticks. The stroke
+ * schedule, sale throughput and Muse Burst arming are therefore step-invariant,
+ * and the canvas's own RNG draws are identical across step sizes while nothing
+ * else draws from the shared stream inside the step. Once other systems draw
+ * from it too (Taylorism auto-craft), a large catch-up step runs every canvas
+ * draw before every craft draw while live frames interleave them, so RNG-driven
+ * outcomes (crits, combos, crafts) are statistically equivalent, not
+ * draw-identical. `painterClocks` stays in seconds (UI-facing); each call
+ * converts in and out exactly.
  */
 export const US_PER_S = 1_000_000;
 
 /**
- * Pathological-state safety valve: the most strokes one call simulates.
- * Realistic play is orders of magnitude below it (reaching it at a 60s catch-up
- * step takes ~83k strokes/s). If it is ever hit, simulated time is CLIPPED at
- * the last processed stroke — clocks stay consistent, the rest of the window is
- * dropped — so a broken speed multiplier cannot hang the boot catch-up.
+ * Pathological-state safety valve: the most work units one call simulates. A
+ * unit is one stroke or one crit bonus chunk. Realistic play stays orders of
+ * magnitude below it. When the valve is hit, simulated time is CLIPPED at the
+ * last processed stroke (clocks stay consistent, the rest of the window is
+ * dropped). It bounds work per call, so a pathological state stays responsive
+ * per step. It is not an elapsed-time cap: the catch-up stays uncapped by design.
  */
-export const MAX_STROKES_PER_CALL = 5_000_000;
+export const MAX_WORK_PER_CALL = 5_000_000;
 
 /**
  * The ONE seconds→µs converter (window budget, stroke intervals, clock round-trip).
@@ -86,9 +92,9 @@ interface Painter {
  * the SHARED canvas, each at its own interval. Within `deltaSeconds` we
  * repeatedly jump to the soonest-stroking painter and apply its stroke. Time is
  * an exact integer-µs clock (see `US_PER_S`), so the result is independent of how
- * the elapsed time is split into calls; at most `MAX_STROKES_PER_CALL` strokes
- * are simulated per call (a pathological-state valve that clips time, never
- * leaves banked strokes).
+ * the elapsed time is split into calls; at most `MAX_WORK_PER_CALL` work units
+ * (strokes + crit bonus chunks) are simulated per call (a pathological-state
+ * valve that clips time, never leaves banked strokes).
  *
  * Gold is paid as a single lump on canvas completion (unchanged). Crit bonus
  * chunks spill across canvas boundaries (unchanged). `canvasProgress` is the
@@ -196,7 +202,7 @@ export function canvasTickPure(
     chain = rng() < effChance ? chain + 1 : 0;
   };
 
-  let strokes = 0;
+  let work = 0;
   let clipped = false;
   for (;;) {
     // The painter whose next stroke comes soonest. Tie-break: player first,
@@ -209,10 +215,10 @@ export function canvasTickPure(
     // Nothing else lands in this window. The test is `>` so strokes at the exact
     // window end (incl. the click-to-paint boundary) and simultaneous strokes all fire.
     if (chosen.nextUs > budgetUs) break;
-    if (strokes >= MAX_STROKES_PER_CALL) { clipped = true; break; }
+    if (work >= MAX_WORK_PER_CALL) { clipped = true; break; }
     nowUs = chosen.nextUs;
     chosen.nextUs += chosen.intervalUs;
-    strokes += 1;
+    work += 1;
 
     const completedChunkIndex = progress;
     progress += 1;
@@ -226,6 +232,8 @@ export function canvasTickPure(
       let bonusLeft = chosen.critChunks;
       let filled = 1;
       while (bonusLeft > 0) {
+        if (work >= MAX_WORK_PER_CALL) { clipped = true; break; }
+        work += 1;
         const bonusIndex = progress;
         critChunks[bonusIndex] = true;
         progress += 1;
@@ -241,6 +249,8 @@ export function canvasTickPure(
         localCritStreak += totalCritChunks;
         if (localCritStreak > localMaxCritStreak) localMaxCritStreak = localCritStreak;
       }
+      // The crit stroke itself is processed (nowUs/nextUs already advanced); stop the window here.
+      if (clipped) break;
     } else {
       onChunkComplete(completedChunkIndex, chosen.comboBase, chosen.isPlayer);
       if (!chosen.isPlayer) {
@@ -252,7 +262,7 @@ export function canvasTickPure(
   }
 
   if (clipped && import.meta.env.DEV) {
-    console.warn(`[canvasTickPure] clipped at ${MAX_STROKES_PER_CALL} strokes — check speed multipliers`);
+    console.warn(`[canvasTickPure] clipped at ${MAX_WORK_PER_CALL} work units — check speed multipliers`);
   }
   // Seconds since each painter's last stroke, at the window end (or at the clip point).
   const endUs = clipped ? nowUs : budgetUs;

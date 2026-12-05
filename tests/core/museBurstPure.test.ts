@@ -109,6 +109,8 @@ describe("Muse Burst through tickAllPure — step-size invariant", () => {
   it("0.1s, 1s, 10s and 60s steps give the same sales, inspiration and timer", () => {
     const ref = run(0.1);
     expect(ref.statsRun.canvasesSold).toBeGreaterThanOrEqual(200); // ≥2 Muse arms happened
+    // Base-only accrual is 0.5/s × 1200 s = 600, so anything above proves the Muse credit landed.
+    expect(ref.inspiration.toNumber()).toBeGreaterThan(600);
     for (const step of [1, 10, 60]) {
       const d = run(step);
       expect(d.statsRun.canvasesSold).toBe(ref.statsRun.canvasesSold);

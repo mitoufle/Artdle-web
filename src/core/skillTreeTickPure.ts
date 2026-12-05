@@ -17,13 +17,6 @@ export const MUSE_BURST_DURATION_S = 42;
 /** Inspiration-rate multiplier while the buff is active. */
 export const MUSE_BURST_INSPI_MULT = 7;
 
-/**
- * True iff the sale count crossed a multiple of `interval` going from `before`
- * to `after` — i.e. a new Muse Burst milestone was reached this tick.
- */
-export const crossedSaleMilestone = (before: number, after: number, interval: number): boolean =>
-  Math.floor(after / interval) > Math.floor(before / interval);
-
 export function skillTreeTickPure(draft: DraftState, deltaSeconds: number): void {
   if (deltaSeconds <= 0) return;
   const pokeLevel = draft.purchasedNodes.poke_tree ?? 0;

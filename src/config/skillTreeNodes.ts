@@ -35,15 +35,19 @@ export interface SkillNodeConfig {
 
 /**
  * Runtime skill-tree node table. Hand-maintained by the agent who wires
- * entries from `skillTreeDesign.json` (the designer's working file). The
- * JSON is a user→agent communication channel; it is NOT imported here so
- * that saving in the skill designer does not affect the running game.
+ * entries from `skillTreeDesign.json` (the designer's working file).
+ *
+ * The game reads its graph (ids, clusters, parents, effects) ONLY from this
+ * table. `src/config/skillTreeDesign.json` is still the user's designer file:
+ * the runtime reads star POSITIONS from it, via
+ * `src/components/constellation/nodeLayout.ts`. So a designer save can move a
+ * star but never changes what is purchasable.
  *
  * To add a node: the user designs in `/dev/skill-designer` and saves the
  * JSON. The agent reads the JSON, ensures any `unlocks` capability tags are
- * recognized by the engine (e.g. via `core/multipliers.ts`), and appends
- * the node entry below. The `position` field stored in the JSON is for
- * designer canvas layout only and is not part of the runtime shape.
+ * recognized by the engine (e.g. via `core/multipliers.ts`), appends the node
+ * entry below, then mirrors its parents and cluster back into the JSON. The
+ * designer-mirror test enforces that.
  */
 export const SKILL_NODES: ReadonlyArray<SkillNodeConfig> = [
   { id: "get_inspired", clusterId: "inspiration", name: "Get Inspired", description: "each level increases inspiration gain by +20%", numericEffect: "20%", parentIds: [], stacking: "additive", kind: "major", maxLevel: 5, costs: [1, 2, 3, 4, 5], unlocks: [] },

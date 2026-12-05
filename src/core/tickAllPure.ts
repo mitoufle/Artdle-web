@@ -25,7 +25,10 @@ const NO_SIGNALS: TickSignals = Object.freeze({
 /**
  * THE per-frame simulation step, shared by the live tick (`tickAll`, one
  * `set()` per frame) and the offline catch-up (`runCatchupSimulation`). Both
- * paths run exactly this function, so live and offline cannot drift apart.
+ * paths run exactly this function, so the per-frame logic is the same code.
+ * What still differs is the step granularity of cross-subsystem effects and the
+ * ordering of the shared RNG stream: a large catch-up step runs every canvas
+ * draw before every workshop auto-craft draw, while live frames interleave them.
  *
  * Order is part of the contract (pinned by tests): tree → canvas → museBurst →
  * skillTree → workshop → school.

@@ -22,8 +22,8 @@ import type { DraftState } from "@/core/pureMutations";
 
 export interface GameTick {
   /**
-   * Per-frame orchestrator: runs `tickAllPure` (tree → canvas → skillTree →
-   * workshop → school) against one draft and commits it in a single `set()`.
+   * Per-frame orchestrator: runs `tickAllPure` (tree → canvas → museBurst →
+   * skillTree → workshop → school) against one draft and commits it in a single `set()`.
    * Idle frames (delta ≤ 0) are no-ops.
    */
   tickAll: (deltaSeconds: number) => void;

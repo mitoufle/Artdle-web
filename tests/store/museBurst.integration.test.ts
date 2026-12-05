@@ -4,7 +4,7 @@ import { MUSE_BURST_DURATION_S } from "@/core/skillTreeTickPure";
 
 /**
  * End-to-end coverage of the Muse Burst trigger: the only new code path that
- * unit tests (crossedSaleMilestone, the ×7 multiplier) stand in for but don't
+ * unit tests (the ×7 multiplier) stand in for but don't
  * actually exercise. Drives the real canvasTick so a crossed 100-sale milestone
  * arms museBurstTimer.
  */

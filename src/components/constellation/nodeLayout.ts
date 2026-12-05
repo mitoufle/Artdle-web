@@ -59,7 +59,9 @@ const layout = buildConstellationLayout(
 /**
  * Positions live in the WORLD_PAD-padded space produced by computeClusterLayout.
  * The skill designer consumes the SAME function over the same cluster config, so
- * designer and game render node positions identically.
+ * AUTHORED positions render identically in designer and game. A node without a
+ * position gets a computed fallback, which can differ because the designer and
+ * the game pass different node sets.
  */
 export const NODE_POSITIONS: Record<string, Point> = layout.positions;
 
