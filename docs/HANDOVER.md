@@ -2,7 +2,7 @@
 
 ## What's next
 
-**Hold-to-paint auto-stroke is live (deployed 2026-12-05).** Live bundle **`index-BO5y8D2Y.js`** (630 kB), the
+**Hold-to-paint auto-stroke is live (deployed 2026-12-05).** Live bundle **`index-DXqkSyVp.js`** (630 kB, rate set to 5/s on 2026-12-06), the
 same hash as the gated local build (lint, `tsc -b`, 1408 tests / 152 files). The inventory upgrade indicator shipped
 earlier the same day (`index-BnQdqgD7.js`). The engine-backlog wave shipped
 earlier the same day (`index-DMnBmsg8.js`); `Export design as JSON` is still absent (designers stay out of production). The
@@ -84,7 +84,7 @@ other 30 are repo weight only (Vite bundles only what is imported), so they cost
 
 ## Hold-to-paint auto-stroke (2026-12-05) — SHIPPED
 
-> **On `master` (fast-forward), commit `1654618`. Deployed 2026-12-05 — live bundle `index-BO5y8D2Y.js`.**
+> **On `master` (fast-forward), commits `1654618`, `885d4fe` (rate → 5/s). Deployed 2026-12-06 — live bundle `index-DXqkSyVp.js`.**
 > Small change, no spec or plan (user: "implémente"). `SAVE_VERSION` unchanged at **30**.
 
 **What it does.** Pressing the left button on the easel paints one player stroke at once (the same
