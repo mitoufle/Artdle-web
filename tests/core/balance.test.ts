@@ -533,7 +533,7 @@ describe("chunkInterval", () => {
 });
 
 describe("auto-stroke (hold left click on the canvas)", () => {
-  it("AUTO_STROKES_PER_SECOND = 0.2", () => expect(AUTO_STROKES_PER_SECOND).toBe(0.2));
+  it("AUTO_STROKES_PER_SECOND = 5", () => expect(AUTO_STROKES_PER_SECOND).toBe(5));
   it("0.2 strokes/s → one stroke every 5000 ms", () =>
     expect(autoStrokeIntervalMs(0.2)).toBe(5000));
   it("5 strokes/s → one stroke every 200 ms", () => expect(autoStrokeIntervalMs(5)).toBe(200));

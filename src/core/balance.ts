@@ -122,7 +122,7 @@ export const chunkInterval = (speedMultiplier: number): number =>
 /** Holding left click on the canvas auto-paints this many player strokes per
  *  second (on top of the passive stroke clock). The first stroke lands on the
  *  press itself; a plain click is still exactly one stroke. */
-export const AUTO_STROKES_PER_SECOND = 0.2;
+export const AUTO_STROKES_PER_SECOND = 5;
 
 /** Milliseconds between auto-strokes for a given strokes-per-second rate. */
 export const autoStrokeIntervalMs = (strokesPerSecond: number): number =>

@@ -89,7 +89,7 @@ other 30 are repo weight only (Vite bundles only what is imported), so they cost
 
 **What it does.** Pressing the left button on the easel paints one player stroke at once (the same
 `canvasTick(chunkInterval, { playerOnly: true })` a click always did), then `AUTO_STROKES_PER_SECOND`
-(`src/core/balance.ts`, **0.2**, i.e. one stroke every 5 s) more while the button is held. A plain
+(`src/core/balance.ts`, **5**, i.e. one stroke every 200 ms) more while the button is held. A plain
 click is still exactly one stroke. The easel moved from `onClick` to `onMouseDown`/`onMouseUp`/
 `onMouseLeave` via `src/components/painting/useHoldToRepeat.ts`.
 
@@ -98,9 +98,8 @@ mouseup), `visibilitychange` → hidden (the catch-up replays hidden time by its
 middle buttons never start it. The callback is read through a ref, so a speed upgrade bought
 mid-hold applies to the next auto-stroke.
 
-**Open question for the user.** "0.2 click par seconde" was taken literally (1 stroke / 5 s, the
-same as the base passive cadence). If one stroke every 0.2 s was meant, set
-`AUTO_STROKES_PER_SECOND = 5`. Not checked in a browser; covered by 15 tests.
+**Rate.** First shipped at 0.2 strokes/s (the literal reading of the request); the user then
+asked for **5 per second** (2026-12-06). Not checked in a browser; covered by 15 tests.
 
 ---
 
